@@ -230,7 +230,7 @@ func (o *Orchestrator) runGenerateProblemBackground(
 	if err != nil {
 		errCode, errMsg := classifyAIGenerateError(bgCtx, aiCtx, err)
 		aiCancel()
-		log.Printf("[orchestration] background generate job %s failed (%s): %v", jobID, errCode, err)
+		log.Printf("[orchestration] background generate job %s failed (request_id=%s code=%s): %v", jobID, reqID, errCode, internalErrorDetail(err))
 		o.markBackgroundJobFailed(jobID, errCode, errMsg)
 		return
 	}
@@ -264,7 +264,7 @@ func (o *Orchestrator) runGenerateProblemBackground(
 	dbCancel()
 	if err != nil {
 		log.Printf("[orchestration] persist generated problem for job %s failed: %v", jobID, err)
-		o.markBackgroundJobFailed(jobID, "PERSIST_PROBLEM_FAILED", err.Error())
+		o.markBackgroundJobFailed(jobID, "PERSIST_PROBLEM_FAILED", "Failed to save generated problem. Please retry.")
 		return
 	}
 
@@ -294,10 +294,22 @@ func (o *Orchestrator) runGenerateProblemBackground(
 		log.Printf("[orchestration] publish verify_jobs for job %s problem %s failed: %v", jobID, problemID, err)
 		failCtx, failCancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer failCancel()
-		if markErr := o.orchStore.MarkProblemAndJobFailed(failCtx, jobID, problemID, "BROKER_ENQUEUE_FAILED", err.Error()); markErr != nil {
+		if markErr := o.orchStore.MarkProblemAndJobFailed(failCtx, jobID, problemID, "BROKER_ENQUEUE_FAILED", "Failed to enqueue verification job. Please retry."); markErr != nil {
 			log.Printf("[orchestration] MarkProblemAndJobFailed(%s, %s) failed: %v", jobID, problemID, markErr)
 		}
 	}
+}
+
+func internalErrorDetail(err error) error {
+	var rateErr *RateLimitError
+	if errors.As(err, &rateErr) && rateErr.Err != nil {
+		return rateErr.Err
+	}
+	var aiErr *AIError
+	if errors.As(err, &aiErr) && aiErr.Err != nil {
+		return aiErr.Err
+	}
+	return err
 }
 
 func (o *Orchestrator) markBackgroundJobFailed(jobID, errCode, errMsg string) {
@@ -318,7 +330,7 @@ func classifyAIGenerateError(bgCtx, aiCtx context.Context, err error) (string, s
 		if code == "" {
 			code = "UPSTREAM_RATE_LIMITED"
 		}
-		return code, rateErr.Error()
+		return code, publicAIMessageForCode(code)
 	}
 	var aiErr *AIError
 	if errors.As(err, &aiErr) {
@@ -328,14 +340,14 @@ func classifyAIGenerateError(bgCtx, aiCtx context.Context, err error) (string, s
 		}
 		msg := strings.TrimSpace(aiErr.Message)
 		if msg == "" {
-			msg = aiErr.Error()
+			msg = publicAIMessageForCode(code)
 		}
 		return code, msg
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(aiCtx.Err(), context.DeadlineExceeded) {
-		return "UPSTREAM_TIMEOUT", "AI problem generation timed out."
+		return "UPSTREAM_TIMEOUT", publicAITimeoutMessage
 	}
-	return "AI_SERVICE_ERROR", err.Error()
+	return "AI_SERVICE_ERROR", publicAIGenericErrorMessage
 }
 
 // CreateSubmission canonicalizes source code on the server, computes SHA-256,
@@ -402,7 +414,7 @@ func (o *Orchestrator) CreateSubmission(ctx context.Context, studentID string, v
 		SubtaskTiers:  tiers,
 		EnqueuedAt:    o.now().UTC().Format(time.RFC3339),
 	}); err != nil {
-		_ = o.orchStore.MarkJobFailed(context.Background(), jobID, "BROKER_ENQUEUE_FAILED", err.Error())
+		_ = o.orchStore.MarkJobFailed(context.Background(), jobID, "BROKER_ENQUEUE_FAILED", "Failed to enqueue judging job. Please retry.")
 		return nil, fmt.Errorf("publish judge_jobs: %w", err)
 	}
 
