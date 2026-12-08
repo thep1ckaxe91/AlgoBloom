@@ -170,9 +170,14 @@ func TestHTTPAIClient_SanitizesRawUpstreamAndTransportErrors(t *testing.T) {
 		if rateErr.RetryAfterSeconds != 14 || rateErr.Err == nil {
 			t.Fatalf("expected RetryAfterSeconds=14 and internal Err preserved, got %+v", rateErr)
 		}
+		for _, forbidden := range []string{"<html>", "nginx", "secret-upstream-trace"} {
+			if strings.Contains(rateErr.Err.Error(), forbidden) {
+				t.Fatalf("status %d: internal RateLimitError.Err leaked raw upstream body %q: %q", status, forbidden, rateErr.Err.Error())
+			}
+		}
 	}
 
-	// 2) Non-JSON 502/500 raw body must NOT leak into AIError.Message.
+	// 2) Non-JSON 502/500 raw body must NOT leak into AIError.Message or AIError.Err.
 	srv502 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadGateway)
 		_, _ = w.Write([]byte("proxy trace: http://10.0.0.5:8001/internal/ai/generate-problem raw-stack"))
@@ -188,6 +193,11 @@ func TestHTTPAIClient_SanitizesRawUpstreamAndTransportErrors(t *testing.T) {
 	for _, forbidden := range []string{"proxy trace", "10.0.0.5", "http://", "/internal/ai/", "raw-stack"} {
 		if strings.Contains(aiErr502.Message, forbidden) {
 			t.Fatalf("AIError.Message leaked %q: %q", forbidden, aiErr502.Message)
+		}
+	}
+	for _, forbidden := range []string{"proxy trace", "10.0.0.5", "raw-stack"} {
+		if strings.Contains(aiErr502.Err.Error(), forbidden) {
+			t.Fatalf("AIError.Err leaked raw upstream body %q: %q", forbidden, aiErr502.Err.Error())
 		}
 	}
 
@@ -211,11 +221,10 @@ func TestHTTPAIClient_SanitizesRawUpstreamAndTransportErrors(t *testing.T) {
 		t.Fatal("expected internal Err preserved on transport error for server logs")
 	}
 
-	// 4) Valid JSON envelope UNSATISFIABLE_REQUEST preserves sanitized concise domain message (<=256 runes).
-	longReason := strings.Repeat("constraint conflict ", 25)
+	// 4) Valid JSON envelope UNSATISFIABLE_REQUEST with sensitive payload uses static safe Message and logs only controlled metadata.
 	srv422 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusUnprocessableEntity)
-		_, _ = w.Write([]byte(`{"error":{"code":"UNSATISFIABLE_REQUEST","message":"` + longReason + `","details":[],"request_id":"r","retryable":false}}`))
+		_, _ = w.Write([]byte(`{"error":{"code":"UNSATISFIABLE_REQUEST","message":"Bearer sk-live-secret-999 prompt leak","details":[{"field":"prompt","reason":"sensitive-999"}],"request_id":"ai-req-422","retryable":false}}`))
 	}))
 	defer srv422.Close()
 	client422 := service.NewHTTPAIClient(srv422.URL, "secret", time.Second, time.Second)
@@ -224,7 +233,12 @@ func TestHTTPAIClient_SanitizesRawUpstreamAndTransportErrors(t *testing.T) {
 	if !errors.As(err422, &aiErr422) || aiErr422.Code != "UNSATISFIABLE_REQUEST" {
 		t.Fatalf("expected AIError UNSATISFIABLE_REQUEST, got %v", err422)
 	}
-	if len([]rune(aiErr422.Message)) > 256 || !strings.HasPrefix(aiErr422.Message, "constraint conflict") {
-		t.Fatalf("expected sanitized concise UNSATISFIABLE_REQUEST message <= 256 runes, got len=%d msg=%q", len([]rune(aiErr422.Message)), aiErr422.Message)
+	for _, forbidden := range []string{"sk-live-secret-999", "sensitive-999", "prompt leak"} {
+		if strings.Contains(aiErr422.Message, forbidden) || strings.Contains(aiErr422.Err.Error(), forbidden) {
+			t.Fatalf("UNSATISFIABLE_REQUEST leaked sensitive envelope data %q (msg=%q err=%q)", forbidden, aiErr422.Message, aiErr422.Err.Error())
+		}
+	}
+	if !strings.Contains(aiErr422.Err.Error(), "ai_request_id=ai-req-422") || !strings.Contains(aiErr422.Err.Error(), "HTTP 422") {
+		t.Fatalf("expected controlled metadata in internal Err, got %q", aiErr422.Err.Error())
 	}
 }

@@ -1,9 +1,11 @@
 package handler_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -1462,4 +1464,239 @@ func TestErrorSanitization_NoPublicOrJobInfrastructureLeakage(t *testing.T) {
 		}
 		assertNoInfraLeak(t, *job3.ErrorMessage)
 	})
+
+	t.Run("Raw upstream body and sensitive envelope data do not appear in logs or public API", func(t *testing.T) {
+		logCap := &lockedLogBuffer{}
+		prevOut := log.Writer()
+		log.SetOutput(logCap)
+		defer log.SetOutput(prevOut)
+
+		env := newOrchTestEnv(t, 0)
+		subID := uuid.NewString()
+		env.store.submissions[subID] = &repo.SubmissionDetail{
+			SubmissionSummary: repo.SubmissionSummary{
+				ID: subID, ProblemID: env.problem1ID, StudentID: env.studentID,
+				Language: "cpp20", Status: "TLE", Score: 50, CreatedAt: time.Now().UTC(),
+			},
+			SourceCode:     "int main(){return 0;}",
+			SubtaskTimings: []repo.SubtaskTiming{{Tier: 1, MaxN: 100, Status: "AC", TimeMS: 2, MemoryKB: 1024, PassedCases: 3, TotalCases: 3}},
+			Version:        1,
+		}
+
+		// 1) Raw non-JSON upstream body on 503 analyze -> neither public 429 nor logs contain raw body.
+		env.setCustomAIResponse(http.StatusServiceUnavailable, "11", "RAW_UPSTREAM_BODY_SECRET_TOKEN_999")
+		rec429 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+subID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+			"X-Request-ID":  "req-log-429",
+		})
+		assertErrorEnvelope(t, rec429, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
+		if strings.Contains(rec429.Body.String(), "RAW_UPSTREAM_BODY_SECRET_TOKEN_999") {
+			t.Fatalf("public 429 leaked raw upstream body: %s", rec429.Body.String())
+		}
+
+		// 2) Raw non-JSON upstream body on 502 generate -> neither job nor logs contain raw body.
+		env.setCustomAIResponse(http.StatusBadGateway, "", "RAW_UPSTREAM_BODY_SECRET_TOKEN_502")
+		recGen502 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags": []string{"dp"}, "difficulty": 1600,
+		}, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+			"X-Request-ID":  "req-log-502",
+		})
+		var acc502 service.AcceptedJobResult
+		_ = json.Unmarshal(recGen502.Body.Bytes(), &acc502)
+		env.orch.WaitBackgroundJobs()
+		job502Rec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+acc502.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		if strings.Contains(job502Rec.Body.String(), "RAW_UPSTREAM_BODY_SECRET_TOKEN_502") {
+			t.Fatalf("public job detail leaked raw upstream body: %s", job502Rec.Body.String())
+		}
+
+		// 3) Valid upstream JSON envelope containing sensitive prompt/key -> neither public API nor logs contain sensitive strings.
+		env.setCustomAIResponse(http.StatusServiceUnavailable, "12", `{"error":{"code":"UPSTREAM_RATE_LIMITED","message":"Bearer sk-sensitive-prompt-111","details":[{"field":"prompt","reason":"sensitive-detail-222"}],"request_id":"ai-env-503","retryable":true}}`)
+		recEnv429 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+subID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+			"X-Request-ID":  "req-env-429",
+		})
+		assertErrorEnvelope(t, recEnv429, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
+		if strings.Contains(recEnv429.Body.String(), "sk-sensitive-prompt-111") || strings.Contains(recEnv429.Body.String(), "sensitive-detail-222") {
+			t.Fatalf("public 429 leaked sensitive envelope fields: %s", recEnv429.Body.String())
+		}
+
+		env.setCustomAIResponse(http.StatusUnprocessableEntity, "", `{"error":{"code":"UNSATISFIABLE_REQUEST","message":"Bearer sk-sensitive-prompt-333","details":[{"field":"prompt","reason":"sensitive-detail-444"}],"request_id":"ai-env-422","retryable":false}}`)
+		recEnv422 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags": []string{"dp"}, "difficulty": 1600,
+		}, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+			"X-Request-ID":  "req-env-422",
+		})
+		var acc422 service.AcceptedJobResult
+		_ = json.Unmarshal(recEnv422.Body.Bytes(), &acc422)
+		env.orch.WaitBackgroundJobs()
+		job422Rec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+acc422.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		if strings.Contains(job422Rec.Body.String(), "sk-sensitive-prompt-333") || strings.Contains(job422Rec.Body.String(), "sensitive-detail-444") {
+			t.Fatalf("public job detail leaked sensitive envelope fields: %s", job422Rec.Body.String())
+		}
+
+		logs := logCap.String()
+		for _, forbidden := range []string{
+			"RAW_UPSTREAM_BODY_SECRET_TOKEN_999",
+			"RAW_UPSTREAM_BODY_SECRET_TOKEN_502",
+			"sk-sensitive-prompt-111",
+			"sensitive-detail-222",
+			"sk-sensitive-prompt-333",
+			"sensitive-detail-444",
+		} {
+			if strings.Contains(logs, forbidden) {
+				t.Fatalf("server logs leaked upstream body/sensitive field %q:\n%s", forbidden, logs)
+			}
+		}
+		for _, expectedMeta := range []string{
+			"req-log-429", "HTTP 503",
+			"req-log-502", "HTTP 502", "INVALID_MODEL_OUTPUT",
+			"req-env-429", "ai_request_id=ai-env-503", "UPSTREAM_RATE_LIMITED",
+			"req-env-422", "ai_request_id=ai-env-422", "HTTP 422", "UNSATISFIABLE_REQUEST",
+		} {
+			if !strings.Contains(logs, expectedMeta) {
+				t.Fatalf("expected controlled metadata %q in server logs:\n%s", expectedMeta, logs)
+			}
+		}
+	})
+
+	t.Run("Public job boundary sanitizes legacy FAILED jobs, Verify paths, UNSATISFIABLE_REQUEST, and unknown codes", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		now := time.Now().UTC()
+		resType := "PROBLEM"
+
+		// 1) Legacy FAILED job already stored in DB with raw infrastructure error.
+		legacyID := uuid.NewString()
+		legacyCode := "BROKER_ENQUEUE_FAILED"
+		legacyRawMsg := "xadd verify_jobs: dial tcp 172.18.0.3:6379: connect: connection refused"
+		env.store.jobs[legacyID] = &repo.Job{
+			ID: legacyID, Type: "PROBLEM_GENERATE", Status: "FAILED", RequestedBy: env.teacherID,
+			ResourceType: &resType, ErrorCode: &legacyCode, ErrorMessage: &legacyRawMsg,
+			CreatedAt: now, UpdatedAt: now, CompletedAt: &now,
+		}
+		legacyRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+legacyID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		if legacyRec.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", legacyRec.Code)
+		}
+		var legacyBody struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(legacyRec.Body.Bytes(), &legacyBody)
+		if legacyBody.Status != "FAILED" || legacyBody.ErrorCode == nil || *legacyBody.ErrorCode != "BROKER_ENQUEUE_FAILED" || legacyBody.ErrorMessage == nil {
+			t.Fatalf("unexpected legacy job response: %+v", legacyBody)
+		}
+		for _, forbidden := range []string{"172.18.0.3", "6379", "dial tcp", "xadd", "verify_jobs"} {
+			if strings.Contains(*legacyBody.ErrorMessage, forbidden) {
+				t.Fatalf("legacy job response leaked %q: %q", forbidden, *legacyBody.ErrorMessage)
+			}
+		}
+
+		// 2) Verify Worker failure containing internal paths.
+		genRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags": []string{"dp"}, "difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		var genAcc service.AcceptedJobResult
+		_ = json.Unmarshal(genRec.Body.Bytes(), &genAcc)
+		env.orch.WaitBackgroundJobs()
+
+		genJob, _ := env.store.GetJobByID(context.Background(), genAcc.JobID)
+		vCode := "STORAGE_WRITE_ERROR"
+		vMsg := "promote staged dir /data/problems/3333/init.yml from /tmp/algobloom-verify-999: permission denied"
+		if err := env.orch.HandleVerifyResult(context.Background(), gwredis.VerifyResultMessage{
+			JobID: genAcc.JobID, ProblemID: *genJob.ResourceID, Verified: false,
+			ErrorCode: &vCode, ErrorMessage: &vMsg, CompletedAt: "2026-12-01T15:09:00Z",
+		}); err != nil {
+			t.Fatalf("HandleVerifyResult failure: %v", err)
+		}
+		verifyFailRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+genAcc.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		var verifyBody struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(verifyFailRec.Body.Bytes(), &verifyBody)
+		if verifyBody.Status != "FAILED" || verifyBody.ErrorCode == nil || *verifyBody.ErrorCode != "STORAGE_WRITE_ERROR" || verifyBody.ErrorMessage == nil {
+			t.Fatalf("unexpected verify failure job response: %+v", verifyBody)
+		}
+		for _, forbidden := range []string{"/data/problems", "/tmp/algobloom-verify", "init.yml", "permission denied"} {
+			if strings.Contains(*verifyBody.ErrorMessage, forbidden) {
+				t.Fatalf("verify failure job response leaked %q: %q", forbidden, *verifyBody.ErrorMessage)
+			}
+		}
+
+		// 3) UNSATISFIABLE_REQUEST in DB with raw sensitive message -> safe mapped message.
+		unsatID := uuid.NewString()
+		unsatCode := "UNSATISFIABLE_REQUEST"
+		unsatRaw := "internal leaked prompt /etc/passwd"
+		env.store.jobs[unsatID] = &repo.Job{
+			ID: unsatID, Type: "PROBLEM_GENERATE", Status: "FAILED", RequestedBy: env.teacherID,
+			ResourceType: &resType, ErrorCode: &unsatCode, ErrorMessage: &unsatRaw,
+			CreatedAt: now, UpdatedAt: now, CompletedAt: &now,
+		}
+		unsatRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+unsatID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		var unsatBody struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(unsatRec.Body.Bytes(), &unsatBody)
+		if unsatBody.Status != "FAILED" || unsatBody.ErrorCode == nil || *unsatBody.ErrorCode != "UNSATISFIABLE_REQUEST" || unsatBody.ErrorMessage == nil {
+			t.Fatalf("unexpected UNSATISFIABLE_REQUEST job response: %+v", unsatBody)
+		}
+		if strings.Contains(*unsatBody.ErrorMessage, "/etc/passwd") || strings.Contains(*unsatBody.ErrorMessage, "leaked prompt") {
+			t.Fatalf("UNSATISFIABLE_REQUEST leaked raw DB message: %q", *unsatBody.ErrorMessage)
+		}
+
+		// 4) Unknown future error_code -> fallback safe message while preserving status & error_code.
+		unkID := uuid.NewString()
+		unkCode := "UNKNOWN_FUTURE_CODE"
+		unkRaw := "panic stack /app/internal/secret.go:42"
+		env.store.jobs[unkID] = &repo.Job{
+			ID: unkID, Type: "PROBLEM_GENERATE", Status: "FAILED", RequestedBy: env.teacherID,
+			ResourceType: &resType, ErrorCode: &unkCode, ErrorMessage: &unkRaw,
+			CreatedAt: now, UpdatedAt: now, CompletedAt: &now,
+		}
+		unkRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+unkID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		var unkBody struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(unkRec.Body.Bytes(), &unkBody)
+		if unkBody.Status != "FAILED" || unkBody.ErrorCode == nil || *unkBody.ErrorCode != "UNKNOWN_FUTURE_CODE" || unkBody.ErrorMessage == nil || *unkBody.ErrorMessage != "Job failed to complete. Please retry." {
+			t.Fatalf("unexpected unknown error_code job response: %+v", unkBody)
+		}
+	})
+}
+
+type lockedLogBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (l *lockedLogBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.Write(p)
+}
+
+func (l *lockedLogBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
 }
