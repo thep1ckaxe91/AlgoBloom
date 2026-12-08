@@ -313,7 +313,8 @@
                   "  pm.expect(body.submission_id).to.be.a('string');",
                   "});",
                   "if (body.submission_id) pm.collectionVariables.set('submission_id', body.submission_id);",
-                  "if (body.job_id) pm.collectionVariables.set('judge_job_id', body.job_id);"
+                  "if (body.job_id) pm.collectionVariables.set('judge_job_id', body.job_id);",
+                  "pm.collectionVariables.set('judge_poll_count', '0');"
                 ]
               }
             }
@@ -343,6 +344,53 @@
                 "api",
                 "v1",
                 "submissions"
+              ]
+            }
+          }
+        },
+        {
+          "name": "GET /api/v1/jobs/{judgeJobId} (Poll Judge Completion)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "const polls = Number(pm.collectionVariables.get('judge_poll_count') || 0);",
+                  "if ((body.status === 'PENDING' || body.status === 'RUNNING') && polls < 45) {",
+                  "  pm.collectionVariables.set('judge_poll_count', String(polls + 1));",
+                  "  setTimeout(() => {",
+                  "    pm.execution.setNextRequest('GET /api/v1/jobs/{judgeJobId} (Poll Judge Completion)');",
+                  "  }, 1000);",
+                  "} else {",
+                  "  pm.test('Judge job reached COMPLETED', () => {",
+                  "    pm.expect(body.status).to.eql('COMPLETED');",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{student_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/jobs/{{judge_job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "jobs",
+                "{{judge_job_id}}"
               ]
             }
           }
