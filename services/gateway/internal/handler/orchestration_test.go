@@ -3,8 +3,10 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -242,18 +244,24 @@ func (m *memoryOrchStore) ApplyVerifyResult(_ context.Context, params repo.Apply
 	if !ok || j.Status == "COMPLETED" || j.Status == "FAILED" {
 		return nil
 	}
+	if j.Type != "PROBLEM_GENERATE" || j.ResourceType == nil || *j.ResourceType != "PROBLEM" ||
+		j.ResourceID == nil || !strings.EqualFold(*j.ResourceID, params.ProblemID) {
+		return nil
+	}
+	p, exists := m.problems[params.ProblemID]
+	if !exists {
+		return nil
+	}
 	status := "FAILED"
 	jobStatus := "FAILED"
 	if params.Verified {
 		status = "PUBLISHED"
 		jobStatus = "COMPLETED"
 	}
-	if p, exists := m.problems[params.ProblemID]; exists {
-		p.Status = status
-		p.Version++
-		p.UpdatedAt = params.CompletedAt
-	}
-	if ip, exists := m.internalProbs[params.ProblemID]; exists {
+	p.Status = status
+	p.Version++
+	p.UpdatedAt = params.CompletedAt
+	if ip, ipExists := m.internalProbs[params.ProblemID]; ipExists {
 		ip.Status = status
 		if params.StoragePath != "" {
 			ip.StoragePath = params.StoragePath
@@ -276,19 +284,25 @@ func (m *memoryOrchStore) ApplyJudgeResult(_ context.Context, params repo.ApplyJ
 	if !ok || j.Status == "COMPLETED" || j.Status == "FAILED" {
 		return nil
 	}
-	if sub, exists := m.submissions[params.SubmissionID]; exists {
-		sub.Status = params.Status
-		sub.Score = params.Score
-		maxT := params.MaxTimeMS
-		maxM := params.MaxMemoryKB
-		sub.MaxTimeMS = &maxT
-		sub.MaxMemoryKB = &maxM
-		sub.SubtaskTimings = params.SubtaskTimings
-		sub.CompilerOutput = params.CompilerOutput
-		sub.Version++
-		judgedAt := params.CompletedAt
-		sub.JudgedAt = &judgedAt
+	if j.Type != "SUBMISSION_JUDGE" || j.ResourceType == nil || *j.ResourceType != "SUBMISSION" ||
+		j.ResourceID == nil || !strings.EqualFold(*j.ResourceID, params.SubmissionID) || strings.TrimSpace(params.ProblemID) == "" {
+		return nil
 	}
+	sub, exists := m.submissions[params.SubmissionID]
+	if !exists || !strings.EqualFold(sub.ProblemID, params.ProblemID) {
+		return nil
+	}
+	sub.Status = params.Status
+	sub.Score = params.Score
+	maxT := params.MaxTimeMS
+	maxM := params.MaxMemoryKB
+	sub.MaxTimeMS = &maxT
+	sub.MaxMemoryKB = &maxM
+	sub.SubtaskTimings = params.SubtaskTimings
+	sub.CompilerOutput = params.CompilerOutput
+	sub.Version++
+	judgedAt := params.CompletedAt
+	sub.JudgedAt = &judgedAt
 	j.Status = "COMPLETED"
 	j.Result = params.Result
 	j.UpdatedAt = params.CompletedAt
@@ -328,7 +342,14 @@ func (m *memoryOrchStore) InsertAICache(_ context.Context, entry repo.AICacheEnt
 
 	m.aiCacheInsertOp.Add(1)
 	key := entry.ProblemID + ":" + entry.SourceCodeSHA256
-	if _, exists := m.aiCache[key]; !exists {
+	existing, exists := m.aiCache[key]
+	if !exists {
+		m.aiCache[key] = entry
+		return nil
+	}
+	isExistingMock := strings.HasPrefix(strings.ToLower(strings.TrimSpace(existing.ModelVersion)), "mock-")
+	isNewMock := strings.HasPrefix(strings.ToLower(strings.TrimSpace(entry.ModelVersion)), "mock-")
+	if isExistingMock && !isNewMock {
 		m.aiCache[key] = entry
 	}
 	return nil
@@ -336,20 +357,22 @@ func (m *memoryOrchStore) InsertAICache(_ context.Context, entry repo.AICacheEnt
 
 type orchTestEnv struct {
 	*queryTestEnv
-	mr            *miniredis.Miniredis
-	store         *memoryOrchStore
-	redisClient   *goredis.Client
-	orch          *service.Orchestrator
-	aiGenerateCnt atomic.Int32
-	aiAnalyzeCnt  atomic.Int32
-	aiDelay       time.Duration
-	aiReturn429   atomic.Bool
-	aiCustomMu    sync.Mutex
-	aiCustomResp  *aiCustomHTTPResp
-	aiGateStarted chan struct{}
-	aiGateRelease chan struct{}
+	mr             *miniredis.Miniredis
+	store          *memoryOrchStore
+	redisClient    *goredis.Client
+	orch           *service.Orchestrator
+	aiGenerateCnt  atomic.Int32
+	aiAnalyzeCnt   atomic.Int32
+	aiDelay        time.Duration
+	aiReturn429    atomic.Bool
+	aiCustomMu     sync.Mutex
+	aiCustomResp   *aiCustomHTTPResp
+	aiGateStarted  chan struct{}
+	aiGateRelease  chan struct{}
 	lastInternalAK atomic.Value
 	lastRequestID  atomic.Value
+	lastGenReq     atomic.Value
+	lastAnalyzeReq atomic.Value
 }
 
 type aiCustomHTTPResp struct {
@@ -490,6 +513,10 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 
 		switch r.URL.Path {
 		case "/internal/ai/generate-problem":
+			var genReq service.AIGenerateProblemRequest
+			if err := json.NewDecoder(r.Body).Decode(&genReq); err == nil {
+				env.lastGenReq.Store(genReq)
+			}
 			env.aiGenerateCnt.Add(1)
 			handler.WriteJSON(w, http.StatusOK, service.AIGenerateProblemResponse{
 				Slug:             "generated-dp-problem",
@@ -511,6 +538,10 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 				ModelVersion:         "gemini-3.8-flash",
 			})
 		case "/internal/ai/analyze-complexity":
+			var anReq service.AIAnalyzeComplexityRequest
+			if err := json.NewDecoder(r.Body).Decode(&anReq); err == nil {
+				env.lastAnalyzeReq.Store(anReq)
+			}
 			env.aiAnalyzeCnt.Add(1)
 			handler.WriteJSON(w, http.StatusOK, service.AIAnalyzeComplexityResponse{
 				DetectedComplexity: "O(N^2)",
@@ -1027,7 +1058,261 @@ func TestAnalyze_503MapsTo429AndPropagatesRequestID(t *testing.T) {
 	if rec.Header().Get("Retry-After") != "12" {
 		t.Fatalf("expected Retry-After=12 header, got %q", rec.Header().Get("Retry-After"))
 	}
+	if !strings.Contains(rec.Header().Get("Access-Control-Expose-Headers"), "Retry-After") {
+		t.Fatalf("expected CORS Access-Control-Expose-Headers to include Retry-After, got %q", rec.Header().Get("Access-Control-Expose-Headers"))
+	}
 	if env.lastRequestID.Load() != "req-analyze-trace-1" {
 		t.Fatalf("expected X-Request-ID propagated through singleflight detached context, got %v", env.lastRequestID.Load())
 	}
+}
+
+func TestHardening_RelationalValidation_CompilerOutput_AIPayloadGuards_AndCacheMode(t *testing.T) {
+	t.Run("Judge and Verify relational validation rejects mismatched IDs", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+
+		subResp := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions", map[string]any{
+			"problem_id":  env.problem1ID,
+			"language":    "cpp20",
+			"source_code": "int main(){return 0;}",
+		}, map[string]string{"Authorization": "Bearer " + env.studentJWT})
+		var acc service.AcceptedSubmissionResult
+		_ = json.Unmarshal(subResp.Body.Bytes(), &acc)
+
+		// Mismatched ProblemID -> ignored, job remains PENDING.
+		if err := env.orch.HandleJudgeResult(context.Background(), gwredis.JudgeResultMessage{
+			JobID: acc.JobID, SubmissionID: acc.SubmissionID, ProblemID: uuid.NewString(),
+			Status: "AC", Score: 100, CompletedAt: "2026-12-01T15:05:00Z",
+		}); err != nil {
+			t.Fatalf("HandleJudgeResult mismatched problem: %v", err)
+		}
+		j, _ := env.store.GetJobByID(context.Background(), acc.JobID)
+		if j.Status != "PENDING" {
+			t.Fatalf("expected PENDING after mismatched problem_id judge_result, got %s", j.Status)
+		}
+
+		// Mismatched SubmissionID -> ignored, job remains PENDING.
+		if err := env.orch.HandleJudgeResult(context.Background(), gwredis.JudgeResultMessage{
+			JobID: acc.JobID, SubmissionID: uuid.NewString(), ProblemID: env.problem1ID,
+			Status: "AC", Score: 100, CompletedAt: "2026-12-01T15:05:00Z",
+		}); err != nil {
+			t.Fatalf("HandleJudgeResult mismatched submission: %v", err)
+		}
+		j, _ = env.store.GetJobByID(context.Background(), acc.JobID)
+		if j.Status != "PENDING" {
+			t.Fatalf("expected PENDING after mismatched submission_id judge_result, got %s", j.Status)
+		}
+
+		// VerifyResult with mismatched ProblemID on a PROBLEM_GENERATE job -> ignored.
+		genRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		var genAcc service.AcceptedJobResult
+		_ = json.Unmarshal(genRec.Body.Bytes(), &genAcc)
+		env.orch.WaitBackgroundJobs()
+
+		if err := env.orch.HandleVerifyResult(context.Background(), gwredis.VerifyResultMessage{
+			JobID: genAcc.JobID, ProblemID: uuid.NewString(), Verified: true,
+			CompletedAt: "2026-12-01T15:06:00Z",
+		}); err != nil {
+			t.Fatalf("HandleVerifyResult mismatched problem: %v", err)
+		}
+		genJob, _ := env.store.GetJobByID(context.Background(), genAcc.JobID)
+		if genJob.Status == "COMPLETED" {
+			t.Fatalf("expected verify job not COMPLETED on mismatched problem_id, got %+v", genJob)
+		}
+	})
+
+	t.Run("CE exposes compiler_output to student while IE strips internal diagnostics", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+
+		submit := func(code string) service.AcceptedSubmissionResult {
+			rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions", map[string]any{
+				"problem_id": env.problem1ID, "language": "cpp20", "source_code": code,
+			}, map[string]string{"Authorization": "Bearer " + env.studentJWT})
+			var acc service.AcceptedSubmissionResult
+			_ = json.Unmarshal(rec.Body.Bytes(), &acc)
+			return acc
+		}
+
+		ceAcc := submit("int main(){ broken }")
+		ceMsg := "error: 'broken' was not declared in this scope"
+		_ = env.orch.HandleJudgeResult(context.Background(), gwredis.JudgeResultMessage{
+			JobID: ceAcc.JobID, SubmissionID: ceAcc.SubmissionID, ProblemID: env.problem1ID,
+			Status: "CE", Score: 0, CompilerOutput: &ceMsg, CompletedAt: "2026-12-01T15:05:00Z",
+		})
+		ceDetail := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/submissions/"+ceAcc.SubmissionID, nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		var ceBody struct {
+			Status         string  `json:"status"`
+			CompilerOutput *string `json:"compiler_output"`
+		}
+		_ = json.Unmarshal(ceDetail.Body.Bytes(), &ceBody)
+		if ceBody.Status != "CE" || ceBody.CompilerOutput == nil || *ceBody.CompilerOutput != ceMsg {
+			t.Fatalf("expected CE compiler_output preserved for student, got %+v", ceBody)
+		}
+
+		ieAcc := submit("int main(){ return 0; }")
+		ieSecret := "/data/problems/secret/init.yml: permission denied"
+		_ = env.orch.HandleJudgeResult(context.Background(), gwredis.JudgeResultMessage{
+			JobID: ieAcc.JobID, SubmissionID: ieAcc.SubmissionID, ProblemID: env.problem1ID,
+			Status: "IE", Score: 0, CompilerOutput: &ieSecret, CompletedAt: "2026-12-01T15:05:00Z",
+		})
+		ieDetail := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/submissions/"+ieAcc.SubmissionID, nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		var ieBody struct {
+			Status         string  `json:"status"`
+			CompilerOutput *string `json:"compiler_output"`
+		}
+		_ = json.Unmarshal(ieDetail.Body.Bytes(), &ieBody)
+		if ieBody.Status != "IE" || ieBody.CompilerOutput != nil {
+			t.Fatalf("expected IE compiler_output stripped to nil, got %+v", ieBody)
+		}
+	})
+
+	t.Run("AI T14 guards clamp timings, metadata lengths, and weak_tags <= 20", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+
+		// 1) >4 subtask_timings blocked with 422 and 0 AI calls.
+		badSubID := uuid.NewString()
+		env.store.submissions[badSubID] = &repo.SubmissionDetail{
+			SubmissionSummary: repo.SubmissionSummary{
+				ID: badSubID, ProblemID: env.problem1ID, StudentID: env.studentID,
+				Language: "cpp20", Status: "TLE", Score: 40, CreatedAt: time.Now().UTC(),
+			},
+			SourceCode: "int main(){return 0;}",
+			SubtaskTimings: []repo.SubtaskTiming{
+				{Tier: 1, MaxN: 10, Status: "AC"}, {Tier: 2, MaxN: 100, Status: "AC"},
+				{Tier: 3, MaxN: 1000, Status: "AC"}, {Tier: 4, MaxN: 10000, Status: "TLE"},
+				{Tier: 5, MaxN: 100000, Status: "TLE"},
+			},
+			Version: 1,
+		}
+		badRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+badSubID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		assertErrorEnvelope(t, badRec, http.StatusUnprocessableEntity, handler.ErrCodeValidationError)
+		if env.aiAnalyzeCnt.Load() != 0 {
+			t.Fatalf("expected 0 AI calls when >4 timings, got %d", env.aiAnalyzeCnt.Load())
+		}
+
+		// 2) Long problem_title (>200) and target_complexity (>64) are truncated before calling AI.
+		longProbID := uuid.NewString()
+		env.store.problems[longProbID] = &repo.ProblemDetail{
+			ProblemSummary: repo.ProblemSummary{
+				ID: longProbID, Slug: "long-meta", Title: strings.Repeat("A", 250),
+				Difficulty: 1600, TimeLimitMS: 2000, MemoryLimitMB: 256,
+				TargetComplexity: strings.Repeat("O(N)", 25), Status: "PUBLISHED",
+			},
+		}
+		env.store.internalProbs[longProbID] = &repo.ProblemForJudging{
+			ID: longProbID, Title: strings.Repeat("A", 250), TargetComplexity: strings.Repeat("O(N)", 25),
+			TimeLimitMS: 2000, MemoryLimitMB: 256, StoragePath: "/data/problems/" + longProbID, Status: "PUBLISHED",
+		}
+		okSubID := uuid.NewString()
+		env.store.submissions[okSubID] = &repo.SubmissionDetail{
+			SubmissionSummary: repo.SubmissionSummary{
+				ID: okSubID, ProblemID: longProbID, StudentID: env.studentID,
+				Language: "cpp20", Status: "TLE", Score: 50, CreatedAt: time.Now().UTC(),
+			},
+			SourceCode:     "int main(){return 0;}",
+			SubtaskTimings: []repo.SubtaskTiming{{Tier: 1, MaxN: 100, Status: "AC", TimeMS: 2, MemoryKB: 1024}},
+			Version:        1,
+		}
+		okRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+okSubID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		if okRec.Code != http.StatusOK {
+			t.Fatalf("expected 200 with truncated metadata, got %d: %s", okRec.Code, okRec.Body.String())
+		}
+		sentAnalyze := env.lastAnalyzeReq.Load().(service.AIAnalyzeComplexityRequest)
+		if len(sentAnalyze.ProblemTitle) != 200 || len(sentAnalyze.TargetComplexity) != 64 {
+			t.Fatalf("expected truncated metadata (200, 64), got (%d, %d)", len(sentAnalyze.ProblemTitle), len(sentAnalyze.TargetComplexity))
+		}
+
+		// 3) >20 weak tags for target_student_id are capped to 20 before GenerateProblem AI call.
+		manyTags := make([]repo.Tag, 0, 25)
+		for i := 0; i < 25; i++ {
+			manyTags = append(manyTags, repo.Tag{
+				ID: uuid.NewString(), Slug: fmt.Sprintf("tag-%02d", i), Name: fmt.Sprintf("Tag %02d", i), Category: "ALGORITHM",
+			})
+		}
+		env.store.problems[longProbID].Tags = manyTags
+		genRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":              []string{"dp"},
+			"difficulty":        1600,
+			"target_student_id": env.studentID,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if genRec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d: %s", genRec.Code, genRec.Body.String())
+		}
+		env.orch.WaitBackgroundJobs()
+		sentGen := env.lastGenReq.Load().(service.AIGenerateProblemRequest)
+		if sentGen.StudentWeaknessContext == nil || len(sentGen.StudentWeaknessContext.WeakTags) != 20 {
+			t.Fatalf("expected weak_tags capped to 20, got %+v", sentGen.StudentWeaknessContext)
+		}
+	})
+
+	t.Run("Live mode ignores and overwrites mock-fixture ai_cache entries", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		env.orch.WithAllowMockAICache(false)
+
+		code := "int main(){return 42;}"
+		subResp := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions", map[string]any{
+			"problem_id": env.problem1ID, "language": "cpp20", "source_code": code,
+		}, map[string]string{"Authorization": "Bearer " + env.studentJWT})
+		var acc service.AcceptedSubmissionResult
+		_ = json.Unmarshal(subResp.Body.Bytes(), &acc)
+		_ = env.orch.HandleJudgeResult(context.Background(), gwredis.JudgeResultMessage{
+			JobID: acc.JobID, SubmissionID: acc.SubmissionID, ProblemID: env.problem1ID,
+			Status: "AC", Score: 100,
+			SubtaskTimings: []gwredis.SubtaskTimingPayload{{Tier: 1, MaxN: 100, Status: "AC", TimeMS: 1, MemoryKB: 1024, PassedCases: 1, TotalCases: 1}},
+			CompletedAt:    "2026-12-01T15:05:00Z",
+		})
+
+		// Seed stale mock entry matching the canonical hash.
+		sha := env.store.submissionHash[acc.SubmissionID]
+		env.store.aiCache[env.problem1ID+":"+sha] = repo.AICacheEntry{
+			ProblemID: env.problem1ID, SourceCodeSHA256: sha, Language: "cpp20",
+			DetectedComplexity: "O(1)", TargetComplexity: "O(N log N)",
+			BottleneckSummary: "mock summary", SocraticHint: "mock hint",
+			GuidingQuestions: []string{"mock q"}, ModelVersion: "mock-fixture-v1",
+		}
+
+		// 1st live analyze must ignore mock entry and call AI (cached=false), replacing cache with gemini-3.8-flash.
+		rec1 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+acc.SubmissionID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		if rec1.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d: %s", rec1.Code, rec1.Body.String())
+		}
+		var res1 service.BigOAnalysisResult
+		_ = json.Unmarshal(rec1.Body.Bytes(), &res1)
+		if res1.Cached || res1.SocraticHint == "mock hint" || env.aiAnalyzeCnt.Load() != 1 {
+			t.Fatalf("expected live AI call bypassing mock cache, got res=%+v cnt=%d", res1, env.aiAnalyzeCnt.Load())
+		}
+
+		// 2nd analyze hits the live-cached entry (cached=true, still 1 AI call).
+		rec2 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+acc.SubmissionID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		var res2 service.BigOAnalysisResult
+		_ = json.Unmarshal(rec2.Body.Bytes(), &res2)
+		if !res2.Cached || env.aiAnalyzeCnt.Load() != 1 {
+			t.Fatalf("expected live cache hit on 2nd call, got res=%+v cnt=%d", res2, env.aiAnalyzeCnt.Load())
+		}
+
+		// Bypass mode skips cache altogether.
+		env.orch.WithBypassAICache(true)
+		rec3 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+acc.SubmissionID+"/analyze", nil, map[string]string{
+			"Authorization": "Bearer " + env.studentJWT,
+		})
+		var res3 service.BigOAnalysisResult
+		_ = json.Unmarshal(rec3.Body.Bytes(), &res3)
+		if res3.Cached || env.aiAnalyzeCnt.Load() != 2 {
+			t.Fatalf("expected AI_CACHE_BYPASS to skip cache, got res=%+v cnt=%d", res3, env.aiAnalyzeCnt.Load())
+		}
+	})
 }
