@@ -75,6 +75,8 @@ services:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-dev-only-internal-api-key}
       AI_GENERATE_TIMEOUT_SECONDS: ${AI_GENERATE_TIMEOUT_SECONDS:-320}
       AI_ANALYZE_TIMEOUT_SECONDS: ${AI_ANALYZE_TIMEOUT_SECONDS:-60}
+      MOCK_AI: ${MOCK_AI:-true}
+      AI_CACHE_BYPASS: ${AI_CACHE_BYPASS:-false}
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
     depends_on:

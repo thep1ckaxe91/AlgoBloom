@@ -124,33 +124,36 @@ type JobPublisher interface {
 // Orchestrator coordinates PostgreSQL state, internal AI Service calls (X-Internal-API-Key),
 // and Redis Streams job dispatch (`verify_jobs`, `judge_jobs`).
 type Orchestrator struct {
-	store           ReadStore
-	orchStore       OrchestrationStore
-	broker          JobPublisher
-	aiClient        AIClient
-	analyzeGroup    singleflight.Group
-	generateTimeout time.Duration
-	analyzeTimeout  time.Duration
-	bgMu            sync.Mutex
-	bgCtx           context.Context
-	bgCancel        context.CancelFunc
-	bgClosed        bool
-	bgWG            sync.WaitGroup
-	genSem          chan struct{}
-	now             func() time.Time
+	store            ReadStore
+	orchStore        OrchestrationStore
+	broker           JobPublisher
+	aiClient         AIClient
+	analyzeGroup     singleflight.Group
+	generateTimeout  time.Duration
+	analyzeTimeout   time.Duration
+	allowMockAICache bool
+	bypassAICache    bool
+	bgMu             sync.Mutex
+	bgCtx            context.Context
+	bgCancel         context.CancelFunc
+	bgClosed         bool
+	bgWG             sync.WaitGroup
+	genSem           chan struct{}
+	now              func() time.Time
 }
 
 // NewOrchestrator creates an Orchestrator backed by ReadStore.
 func NewOrchestrator(store ReadStore) *Orchestrator {
 	bgCtx, bgCancel := context.WithCancel(context.Background())
 	return &Orchestrator{
-		store:           store,
-		generateTimeout: DefaultAIGenerateTimeout,
-		analyzeTimeout:  DefaultAIAnalyzeTimeout,
-		bgCtx:           bgCtx,
-		bgCancel:        bgCancel,
-		genSem:          make(chan struct{}, DefaultMaxConcurrentGenerations),
-		now:             time.Now,
+		store:            store,
+		generateTimeout:  DefaultAIGenerateTimeout,
+		analyzeTimeout:   DefaultAIAnalyzeTimeout,
+		allowMockAICache: true,
+		bgCtx:            bgCtx,
+		bgCancel:         bgCancel,
+		genSem:           make(chan struct{}, DefaultMaxConcurrentGenerations),
+		now:              time.Now,
 	}
 }
 
@@ -178,6 +181,18 @@ func (o *Orchestrator) WithMaxConcurrentGenerations(limit int) *Orchestrator {
 	if limit > 0 {
 		o.genSem = make(chan struct{}, limit)
 	}
+	return o
+}
+
+// WithAllowMockAICache controls whether mock-* ai_cache entries can be served/stored (disable for live acceptance).
+func (o *Orchestrator) WithAllowMockAICache(allow bool) *Orchestrator {
+	o.allowMockAICache = allow
+	return o
+}
+
+// WithBypassAICache forces AnalyzeSubmission to skip ai_cache reads and writes when true.
+func (o *Orchestrator) WithBypassAICache(bypass bool) *Orchestrator {
+	o.bypassAICache = bypass
 	return o
 }
 
