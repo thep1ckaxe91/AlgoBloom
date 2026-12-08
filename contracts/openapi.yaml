@@ -762,15 +762,19 @@ paths:
                 detected_complexity: O(N^2)
                 target_complexity: O(N log N)
                 bottleneck_summary: >
-                  Runtime jumps ~12x from N=100 (4ms) to N=1,000 (48ms) and hits the 2000ms TLE cliff at N=10,000,
-                  matching the nested `for (j = 0; j < i; ++j)` DP transition performing ~N^2 / 2 comparisons.
+                  The nested `for (j = 0; j < i; ++j)` DP transition performs about N^2 / 2 comparisons.
+                  Timings agree with that structure: at small N (4ms at N=100, 48ms at N=1,000) process startup and
+                  I/O still dominate, so their ratio says little; at N=10,000 the run was stopped at the 2000ms limit,
+                  so 2001ms is a lower bound rather than a real completion time. Going from N=1,000 to N=10,000 the
+                  runtime grew at least ~40x, consistent with the ~100x growth expected for O(N^2).
                 socratic_hint: >
-                  Instead of scanning every previous index j to find the best dp[j], think about tracking the
-                  smallest possible tail value for each subsequence length L. Because that array of minimum tails
-                  stays sorted, what search operation lets you update it in O(log N) per element?
+                  For every i, your inner loop re-scans all earlier positions j to find the best dp[j]. Among all
+                  increasing subsequences of the same length, do you really need to remember every one of them,
+                  or is a single well-chosen value per length enough to decide what can be extended later?
                 guiding_questions:
-                  - Why does maintaining `tails[len]` as the minimum ending value of an increasing subsequence of length `len` preserve monotonicity?
-                  - Which standard library binary search (`std::lower_bound` vs `std::upper_bound`) enforces strictly increasing order?
+                  - What work does the inner loop over j repeat that earlier iterations of i already did?
+                  - Among increasing subsequences of equal length, which one is the most useful to keep, and why?
+                  - If you kept only one value per length, in what order would those values appear, and what would that order let you do faster?
                 cached: false
         '401':
           $ref: '#/components/responses/Unauthorized'

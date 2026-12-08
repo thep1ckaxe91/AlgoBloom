@@ -49,6 +49,11 @@ func main() {
 	corsOrigins := envOrDefault("CORS_ALLOWED_ORIGINS", "*")
 	aiServiceURL := envOrDefault("AI_SERVICE_URL", "http://ai-service:8001")
 	internalAPIKey := os.Getenv("INTERNAL_API_KEY")
+	aiGenerateTimeout := time.Duration(envIntOrDefault("AI_GENERATE_TIMEOUT_SECONDS", 320)) * time.Second
+	aiAnalyzeTimeout := time.Duration(envIntOrDefault("AI_ANALYZE_TIMEOUT_SECONDS", 60)) * time.Second
+	maxConcurrentGenerations := envIntOrDefault("AI_MAX_CONCURRENT_GENERATIONS", service.DefaultMaxConcurrentGenerations)
+	mockAI := envBoolOrDefault("MOCK_AI", true)
+	bypassAICache := envBoolOrDefault("AI_CACHE_BYPASS", false)
 	consumerName := envOrDefault("REDIS_CONSUMER_NAME", "gateway-1")
 
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -92,8 +97,13 @@ func main() {
 	}
 
 	store := repo.NewStore(pool)
-	aiClient := service.NewHTTPAIClient(aiServiceURL, internalAPIKey, 30*time.Second)
-	orch := service.NewOrchestrator(store).WithOrchestration(store, broker, aiClient)
+	aiClient := service.NewHTTPAIClient(aiServiceURL, internalAPIKey, aiGenerateTimeout, aiAnalyzeTimeout)
+	orch := service.NewOrchestrator(store).
+		WithOrchestration(store, broker, aiClient).
+		WithAITimeouts(aiGenerateTimeout, aiAnalyzeTimeout).
+		WithMaxConcurrentGenerations(maxConcurrentGenerations).
+		WithAllowMockAICache(mockAI).
+		WithBypassAICache(bypassAICache)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
 	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
 
@@ -138,6 +148,11 @@ func main() {
 	defer shutdownCancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {
 		log.Printf("[gateway] shutdown error: %v", err)
+	}
+	bgShutdownCtx, bgShutdownCancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer bgShutdownCancel()
+	if err := orch.Shutdown(bgShutdownCtx); err != nil {
+		log.Printf("[gateway] background generation shutdown error: %v", err)
 	}
 	consumerWG.Wait()
 }
