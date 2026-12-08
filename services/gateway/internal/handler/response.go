@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
+	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/service"
 )
 
 // Error codes locked to contracts/openapi.yaml ErrorBody.code enum.
@@ -43,8 +45,6 @@ type ErrorResponse struct {
 	Error ErrorBody `json:"error"`
 }
 
-type requestIDContextKey struct{}
-
 // RequestIDMiddleware attaches a safe X-Request-ID to every request context and response header.
 func RequestIDMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,14 +53,14 @@ func RequestIDMiddleware(next http.Handler) http.Handler {
 			reqID = "req-" + uuid.NewString()
 		}
 		w.Header().Set("X-Request-ID", reqID)
-		ctx := context.WithValue(r.Context(), requestIDContextKey{}, reqID)
+		ctx := service.WithRequestID(r.Context(), reqID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
 // RequestIDFromContext returns the request ID set by RequestIDMiddleware or a generated fallback.
 func RequestIDFromContext(ctx context.Context) string {
-	if reqID, ok := ctx.Value(requestIDContextKey{}).(string); ok && reqID != "" {
+	if reqID := service.RequestIDFromContext(ctx); reqID != "" {
 		return reqID
 	}
 	return "req-" + uuid.NewString()

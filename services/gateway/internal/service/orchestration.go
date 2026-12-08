@@ -532,10 +532,16 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 	}
 
 	// Layer 4: singleflight deduplication per (problem_id, canonical_sha256).
+	reqID := RequestIDFromContext(ctx)
 	sfKey := "analyze:" + sub.ProblemID + ":" + sha256Hex
 	val, err, _ := o.analyzeGroup.Do(sfKey, func() (any, error) {
-		// Detached context prevents a single client aborting the shared AI call for peer tabs.
-		workCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		// Detached context prevents a single client aborting the shared AI call for peer tabs,
+		// while still propagating X-Request-ID and respecting configured analyzeTimeout.
+		workTimeout := o.analyzeTimeout
+		if workTimeout <= 0 {
+			workTimeout = DefaultAIAnalyzeTimeout
+		}
+		workCtx, cancel := context.WithTimeout(WithRequestID(context.Background(), reqID), workTimeout+5*time.Second)
 		defer cancel()
 
 		if cachedEntry, err := o.orchStore.GetAICache(workCtx, sub.ProblemID, sha256Hex); err == nil {

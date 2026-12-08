@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +15,51 @@ import (
 
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
 )
+
+const (
+	// DefaultAIGenerateTimeout matches live gemini-3.8-flash p95 (~250s) + margin.
+	DefaultAIGenerateTimeout = 320 * time.Second
+	// DefaultAIAnalyzeTimeout matches live gemini-3.8-flash analyze max (~46s) + margin.
+	DefaultAIAnalyzeTimeout = 60 * time.Second
+)
+
+// AIError represents a structured or transport error returned by services/ai-service.
+type AIError struct {
+	StatusCode        int
+	Code              string
+	Message           string
+	Retryable         bool
+	RetryAfterSeconds int
+	Err               error
+}
+
+func (e *AIError) Error() string {
+	if e.Message != "" && e.Code != "" {
+		return fmt.Sprintf("%s: %s", e.Code, e.Message)
+	}
+	if e.Message != "" {
+		return e.Message
+	}
+	if e.Code != "" {
+		return e.Code
+	}
+	if e.Err != nil {
+		return e.Err.Error()
+	}
+	return "internal AI service error"
+}
+
+func (e *AIError) Unwrap() error {
+	return e.Err
+}
+
+type aiErrorEnvelope struct {
+	Error *struct {
+		Code      string `json:"code"`
+		Message   string `json:"message"`
+		Retryable bool   `json:"retryable"`
+	} `json:"error"`
+}
 
 // AIStudentWeaknessContext matches generate-problem.request.schema.json student_weakness_context.
 type AIStudentWeaknessContext struct {
@@ -82,29 +129,37 @@ type AIClient interface {
 
 // HTTPAIClient communicates with the internal AI Pedagogical Service using X-Internal-API-Key.
 type HTTPAIClient struct {
-	baseURL    string
-	apiKey     string
-	httpClient *http.Client
+	baseURL         string
+	apiKey          string
+	generateTimeout time.Duration
+	analyzeTimeout  time.Duration
+	httpClient      *http.Client
 }
 
-// NewHTTPAIClient constructs an internal AI service client.
-func NewHTTPAIClient(baseURL, apiKey string, timeout time.Duration) *HTTPAIClient {
-	if timeout <= 0 {
-		timeout = 30 * time.Second
+// NewHTTPAIClient constructs an internal AI service client with separate per-endpoint timeouts.
+func NewHTTPAIClient(baseURL, apiKey string, generateTimeout, analyzeTimeout time.Duration) *HTTPAIClient {
+	if generateTimeout <= 0 {
+		generateTimeout = DefaultAIGenerateTimeout
+	}
+	if analyzeTimeout <= 0 {
+		analyzeTimeout = DefaultAIAnalyzeTimeout
 	}
 	return &HTTPAIClient{
-		baseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		apiKey:  apiKey,
-		httpClient: &http.Client{
-			Timeout: timeout,
-		},
+		baseURL:         strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		apiKey:          apiKey,
+		generateTimeout: generateTimeout,
+		analyzeTimeout:  analyzeTimeout,
+		httpClient:      &http.Client{},
 	}
 }
 
 // GenerateProblem invokes POST /internal/ai/generate-problem.
 func (c *HTTPAIClient) GenerateProblem(ctx context.Context, req AIGenerateProblemRequest) (*AIGenerateProblemResponse, error) {
+	callCtx, cancel := context.WithTimeout(ctx, c.generateTimeout)
+	defer cancel()
+
 	var out AIGenerateProblemResponse
-	if err := c.postJSON(ctx, "/internal/ai/generate-problem", req, &out); err != nil {
+	if err := c.postJSON(callCtx, "/internal/ai/generate-problem", req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -112,8 +167,11 @@ func (c *HTTPAIClient) GenerateProblem(ctx context.Context, req AIGenerateProble
 
 // AnalyzeComplexity invokes POST /internal/ai/analyze-complexity.
 func (c *HTTPAIClient) AnalyzeComplexity(ctx context.Context, req AIAnalyzeComplexityRequest) (*AIAnalyzeComplexityResponse, error) {
+	callCtx, cancel := context.WithTimeout(ctx, c.analyzeTimeout)
+	defer cancel()
+
 	var out AIAnalyzeComplexityResponse
-	if err := c.postJSON(ctx, "/internal/ai/analyze-complexity", req, &out); err != nil {
+	if err := c.postJSON(callCtx, "/internal/ai/analyze-complexity", req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -138,10 +196,38 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 	if c.apiKey != "" {
 		httpReq.Header.Set("X-Internal-API-Key", c.apiKey)
 	}
+	if reqID := RequestIDFromContext(ctx); reqID != "" {
+		httpReq.Header.Set("X-Request-ID", reqID)
+	}
 
 	resp, err := c.httpClient.Do(httpReq)
 	if err != nil {
-		return fmt.Errorf("call internal AI service %s: %w", path, err)
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return &AIError{
+				Code:      "UPSTREAM_TIMEOUT",
+				Message:   "AI service request timed out.",
+				Retryable: true,
+				Err:       err,
+			}
+		}
+		var netErr net.Error
+		if errors.As(err, &netErr) && netErr.Timeout() {
+			return &AIError{
+				Code:      "UPSTREAM_TIMEOUT",
+				Message:   "AI service request timed out.",
+				Retryable: true,
+				Err:       err,
+			}
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+			return fmt.Errorf("call internal AI service %s: %w", path, err)
+		}
+		return &AIError{
+			Code:      "UPSTREAM_UNAVAILABLE",
+			Message:   fmt.Sprintf("AI service unavailable: %v", err),
+			Retryable: true,
+			Err:       err,
+		}
 	}
 	defer resp.Body.Close()
 
@@ -150,25 +236,88 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 		return fmt.Errorf("read internal AI response: %w", err)
 	}
 
-	if resp.StatusCode == http.StatusTooManyRequests {
-		retryAfter := 15
-		if hdr := strings.TrimSpace(resp.Header.Get("Retry-After")); hdr != "" {
-			if parsed, convErr := strconv.Atoi(hdr); convErr == nil && parsed > 0 {
-				retryAfter = parsed
-			}
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		aiErr := parseAIErrorResponse(path, resp.StatusCode, resp.Header.Get("Retry-After"), rawBody)
+		retryAfter := aiErr.RetryAfterSeconds
+		if retryAfter <= 0 {
+			retryAfter = 15
+		}
+		msg := aiErr.Message
+		if msg == "" {
+			msg = "Upstream AI quota or request rate limit exceeded. Retry after backoff."
 		}
 		return &RateLimitError{
 			RetryAfterSeconds: retryAfter,
-			Message:           "Upstream AI quota or request rate limit exceeded. Retry after backoff.",
+			Message:           msg,
+			UpstreamCode:      aiErr.Code,
 		}
 	}
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return fmt.Errorf("internal AI service %s returned HTTP %d: %s", path, resp.StatusCode, strings.TrimSpace(string(rawBody)))
+		return parseAIErrorResponse(path, resp.StatusCode, resp.Header.Get("Retry-After"), rawBody)
 	}
 
 	if err := json.Unmarshal(rawBody, respBody); err != nil {
 		return fmt.Errorf("decode internal AI response from %s: %w", path, err)
 	}
 	return nil
+}
+
+func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, rawBody []byte) *AIError {
+	retryAfter := 0
+	if hdr := strings.TrimSpace(retryAfterHdr); hdr != "" {
+		if parsed, convErr := strconv.Atoi(hdr); convErr == nil && parsed > 0 {
+			retryAfter = parsed
+		}
+	}
+
+	var code, msg string
+	var retryable bool
+	var env aiErrorEnvelope
+	if err := json.Unmarshal(rawBody, &env); err == nil && env.Error != nil {
+		code = strings.TrimSpace(env.Error.Code)
+		msg = strings.TrimSpace(env.Error.Message)
+		retryable = env.Error.Retryable
+	}
+
+	if code == "" {
+		code = fallbackAIErrorCode(statusCode)
+	}
+	if msg == "" {
+		trimmed := strings.TrimSpace(string(rawBody))
+		if trimmed != "" {
+			msg = trimmed
+		} else {
+			msg = fmt.Sprintf("internal AI service %s returned HTTP %d", path, statusCode)
+		}
+	}
+
+	return &AIError{
+		StatusCode:        statusCode,
+		Code:              code,
+		Message:           msg,
+		Retryable:         retryable,
+		RetryAfterSeconds: retryAfter,
+	}
+}
+
+func fallbackAIErrorCode(statusCode int) string {
+	switch statusCode {
+	case http.StatusTooManyRequests:
+		return "UPSTREAM_RATE_LIMITED"
+	case http.StatusGatewayTimeout:
+		return "UPSTREAM_TIMEOUT"
+	case http.StatusServiceUnavailable:
+		return "UPSTREAM_UNAVAILABLE"
+	case http.StatusBadGateway:
+		return "INVALID_MODEL_OUTPUT"
+	case http.StatusUnprocessableEntity:
+		return "VALIDATION_ERROR"
+	case http.StatusUnauthorized:
+		return "UNAUTHORIZED"
+	case http.StatusRequestEntityTooLarge:
+		return "PAYLOAD_TOO_LARGE"
+	default:
+		return "INTERNAL_ERROR"
+	}
 }
