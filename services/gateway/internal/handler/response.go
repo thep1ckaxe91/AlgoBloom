@@ -94,7 +94,7 @@ func CORSMiddleware(allowedOrigins string) func(http.Handler) http.Handler {
 
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, If-None-Match, X-Request-ID")
-			w.Header().Set("Access-Control-Expose-Headers", "ETag, X-Request-ID")
+			w.Header().Set("Access-Control-Expose-Headers", "ETag, X-Request-ID, Retry-After")
 
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
