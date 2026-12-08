@@ -1,0 +1,236 @@
+algobloom-judge-worker  | 2026-12-08T16:56:53.461563005Z 2026/12/08 16:56:53 [judge-worker] started mode=judge consumer=judge-736e7b25a78f redis=redis:6379 problems_dir=/data/problems
+algobloom-judge-worker  | 2026-12-08T17:06:51.136671795Z 2026/12/08 17:06:51 [judge-worker] grading job=b967aaea-c8ef-4177-8e3f-bd03fdecda44 sub=9c86e0b0-19e6-45d3-aecb-fcf294d4d13e problem=e3823a66-510c-4925-9515-49d4da7136af lang=cpp17
+algobloom-judge-worker  | 2026-12-08T17:06:58.014463007Z 2026/12/08 17:06:58 [judge-worker] completed job=b967aaea-c8ef-4177-8e3f-bd03fdecda44 sub=9c86e0b0-19e6-45d3-aecb-fcf294d4d13e status=TLE score=60 max_ms=3031
+algobloom-judge-worker  | 2026-12-08T17:07:28.241576257Z 2026/12/08 17:07:28 [judge-worker] grading job=48bb45fa-d9a4-40e2-b9e8-76491e4ef32e sub=4679fd62-0946-4a6f-be8a-6979c958ccdb problem=e3823a66-510c-4925-9515-49d4da7136af lang=cpp17
+algobloom-judge-worker  | 2026-12-08T17:07:35.088684219Z 2026/12/08 17:07:35 [judge-worker] completed job=48bb45fa-d9a4-40e2-b9e8-76491e4ef32e sub=4679fd62-0946-4a6f-be8a-6979c958ccdb status=TLE score=60 max_ms=3014
+algobloom-judge-worker  | 2026-12-08T17:09:39.841800346Z 2026/12/08 17:09:39 [judge-worker] grading job=7b0a4c38-33f3-493c-bccb-d37e893ff346 sub=4d7a0d77-2401-4e40-8fa4-ade08950419e problem=e3823a66-510c-4925-9515-49d4da7136af lang=cpp17
+algobloom-judge-worker  | 2026-12-08T17:09:42.988081625Z 2026/12/08 17:09:42 [judge-worker] completed job=7b0a4c38-33f3-493c-bccb-d37e893ff346 sub=4d7a0d77-2401-4e40-8fa4-ade08950419e status=CE score=0 max_ms=0
+algobloom-judge-worker  | 2026-12-08T17:10:45.519316168Z 2026/12/08 17:10:45 [judge-worker] grading job=ab534fa2-eea7-4e13-9143-a8e1f5c64428 sub=4ca166bb-4c78-4e35-9076-c347d665bb38 problem=e3823a66-510c-4925-9515-49d4da7136af lang=cpp17
+algobloom-judge-worker  | 2026-12-08T17:10:48.992468461Z 2026/12/08 17:10:48 [judge-worker] completed job=ab534fa2-eea7-4e13-9143-a8e1f5c64428 sub=4ca166bb-4c78-4e35-9076-c347d665bb38 status=AC score=100 max_ms=19
+algobloom-judge-verify-worker  | 2026-12-08T16:56:53.461372213Z 2026/12/08 16:56:53 [judge-worker] started mode=verify consumer=verify-30d504bd2b19 redis=redis:6379 problems_dir=/data/problems
+algobloom-judge-verify-worker  | 2026-12-08T17:00:39.923149971Z 2026/12/08 17:00:39 [verify-worker] processing job=96e9b78f-6e7a-4f2b-a16e-ffd19860d829 problem=d339ee55-8314-4458-a501-732f9a77b668 tiers=4
+algobloom-judge-verify-worker  | 2026-12-08T17:00:43.290143417Z 2026/12/08 17:00:43 [verify-worker] completed job=96e9b78f-6e7a-4f2b-a16e-ffd19860d829 problem=d339ee55-8314-4458-a501-732f9a77b668 verified=true
+algobloom-judge-verify-worker  | 2026-12-08T17:03:11.659684472Z 2026/12/08 17:03:11 [verify-worker] processing job=41f7350a-3393-4d5a-b0d5-fc610f316606 problem=e3823a66-510c-4925-9515-49d4da7136af tiers=4
+algobloom-judge-verify-worker  | 2026-12-08T17:03:15.585723043Z 2026/12/08 17:03:15 [verify-worker] completed job=41f7350a-3393-4d5a-b0d5-fc610f316606 problem=e3823a66-510c-4925-9515-49d4da7136af verified=true
+algobloom-ai-service           | 2026-12-08T16:56:45.196642918Z 2026-12-08 16:56:45,196 INFO algobloom.ai ai-service ready mock_ai=False model=google/gemini-3.8-flash
+algobloom-ai-service           | 2026-12-08T16:56:45.200226376Z INFO:     Started server process [1]
+algobloom-ai-service           | 2026-12-08T16:56:45.200234709Z INFO:     Waiting for application startup.
+algobloom-ai-service           | 2026-12-08T16:56:45.200547126Z INFO:     Application startup complete.
+algobloom-ai-service           | 2026-12-08T16:56:45.200727209Z INFO:     Uvicorn running on http://0.0.0.0:8001 (Press CTRL+C to quit)
+algobloom-ai-service           | 2026-12-08T16:56:48.958781753Z 2026-12-08 16:56:48,958 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-4dab8678adfc4ba9b033ced6d12b2ada
+algobloom-ai-service           | 2026-12-08T16:56:59.304173799Z 2026-12-08 16:56:59,303 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-f193aa6b517e4d93a1ed283c99ae4ee4
+algobloom-ai-service           | 2026-12-08T16:57:09.550880888Z 2026-12-08 16:57:09,550 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-51ea36a6701e4153989931d5e99f305d
+algobloom-ai-service           | 2026-12-08T16:57:19.823427462Z 2026-12-08 16:57:19,822 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-5595e198de364727baddcfe0a62da5ac
+algobloom-ai-service           | 2026-12-08T16:57:30.053685216Z 2026-12-08 16:57:30,053 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-5dc410bfd2144dd490cfe60c1aaa1912
+algobloom-ai-service           | 2026-12-08T16:57:40.439901096Z 2026-12-08 16:57:40,439 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-26af9f662f2a4507b3c47a7d2376b225
+algobloom-ai-service           | 2026-12-08T16:57:50.688217212Z 2026-12-08 16:57:50,688 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-4c1dc82ba2634e42852168a5f01eaa18
+algobloom-ai-service           | 2026-12-08T16:58:00.952867509Z 2026-12-08 16:58:00,952 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-9d5d9b01db4f44d9a749c9adaf5afd08
+algobloom-ai-service           | 2026-12-08T16:58:11.218045222Z 2026-12-08 16:58:11,217 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-8c606de18b1c4ff085a14c4e33e11ddb
+algobloom-ai-service           | 2026-12-08T16:58:21.469096754Z 2026-12-08 16:58:21,468 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-89e57c2d171a44f591cac68b32493168
+algobloom-ai-service           | 2026-12-08T16:58:31.717921426Z 2026-12-08 16:58:31,717 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-162a8d1336c7477fbf8766b3a68f9e8d
+algobloom-ai-service           | 2026-12-08T16:58:41.984445680Z 2026-12-08 16:58:41,984 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-c50c72507fea476385971c3a333920bc
+algobloom-ai-service           | 2026-12-08T16:58:52.233887379Z 2026-12-08 16:58:52,233 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-cccbbf2dbfe5403989a6950f23160a40
+algobloom-ai-service           | 2026-12-08T16:59:02.490982759Z 2026-12-08 16:59:02,490 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-7c84486d9c504600b847a0d13ef71138
+algobloom-ai-service           | 2026-12-08T16:59:12.761249417Z 2026-12-08 16:59:12,760 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-312cdc337a214c188f09d8d09cc635e2
+algobloom-ai-service           | 2026-12-08T16:59:22.996753338Z 2026-12-08 16:59:22,996 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-0d4adabfefe14bd79ff908b42346360e
+algobloom-ai-service           | 2026-12-08T16:59:25.672863589Z 2026-12-08 16:59:25,672 INFO httpx2 HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+algobloom-ai-service           | 2026-12-08T16:59:33.248098468Z 2026-12-08 16:59:33,247 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-ecbeff98422a45ae9d7e9c50a19826ec
+algobloom-ai-service           | 2026-12-08T16:59:43.488746334Z 2026-12-08 16:59:43,488 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-ecc83944e9db4bb98783015f108e0927
+algobloom-ai-service           | 2026-12-08T16:59:53.754485422Z 2026-12-08 16:59:53,754 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-d43945fbbd3842b288b2d1370ac1d25f
+algobloom-ai-service           | 2026-12-08T17:00:04.011007177Z 2026-12-08 17:00:04,010 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-3c183b9cbc344fc2b3cb336d461266a0
+algobloom-ai-service           | 2026-12-08T17:00:14.254289876Z 2026-12-08 17:00:14,254 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-4f2f57dfd8754638a6c2e72d439ca01d
+algobloom-ai-service           | 2026-12-08T17:00:24.507352505Z 2026-12-08 17:00:24,506 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-510b86d64ce3409a95c4611a83ab601b
+algobloom-ai-service           | 2026-12-08T17:00:34.774021094Z 2026-12-08 17:00:34,773 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-945da6d7c3374d1c8f81cae009189659
+algobloom-ai-service           | 2026-12-08T17:00:39.902320888Z 2026-12-08 17:00:39,901 INFO algobloom.ai.access POST /internal/ai/generate-problem -> 200 in 78956ms request_id=req-4f268a4b-93f0-4f6a-951f-7cbea8077f6c
+algobloom-ai-service           | 2026-12-08T17:00:45.021253376Z 2026-12-08 17:00:45,020 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-bf68247592e74e9fb8220cb154f12f83
+algobloom-ai-service           | 2026-12-08T17:00:55.288397256Z 2026-12-08 17:00:55,288 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-9af2ba726265453189b044f5c50a28f3
+algobloom-ai-service           | 2026-12-08T17:01:05.534175052Z 2026-12-08 17:01:05,533 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-6f1cb359370f4c8091d870b33f63cdfb
+algobloom-ai-service           | 2026-12-08T17:01:15.773508126Z 2026-12-08 17:01:15,773 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-de0d1cdc8c7e4e55a400c4b232a0b709
+algobloom-ai-service           | 2026-12-08T17:01:26.022457798Z 2026-12-08 17:01:26,022 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-6a8d680782574a6ab0ca5f14459dbf0d
+algobloom-ai-service           | 2026-12-08T17:01:36.286164886Z 2026-12-08 17:01:36,285 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-2ef4003a0d46483c88e28267a24fc5c0
+algobloom-ai-service           | 2026-12-08T17:01:46.534215460Z 2026-12-08 17:01:46,533 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-51619a21afec46f9ba796c9568f8bb0a
+algobloom-ai-service           | 2026-12-08T17:01:56.823268840Z 2026-12-08 17:01:56,823 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-3ff47d03b1d44b6e8293db077e5701d6
+algobloom-ai-service           | 2026-12-08T17:01:58.469596007Z 2026-12-08 17:01:58,469 INFO httpx2 HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+algobloom-ai-service           | 2026-12-08T17:02:07.110566553Z 2026-12-08 17:02:07,109 INFO algobloom.ai.access GET /health -> 200 in 4ms request_id=req-50e9825198564951800b3abc22733b47
+algobloom-ai-service           | 2026-12-08T17:02:17.360661544Z 2026-12-08 17:02:17,360 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-e72c9a0a6893491db7f3cd8dee0131b7
+algobloom-gateway              | 2026-12-08T16:56:53.587750213Z 2026/12/08 16:56:53 [gateway] migrations applied from ./migrations (seed=true)
+algobloom-gateway              | 2026-12-08T16:56:53.591793380Z 2026/12/08 16:56:53 [gateway] listening on :8000
+algobloom-gateway              | 2026-12-08T17:03:17.070647002Z 2026/12/08 17:03:17 [query] get problem by id failed: iterate problem tags: context canceled
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.204435883Z /docker-entrypoint.sh: /docker-entrypoint.d/ is not empty, will attempt to perform configuration
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.204507883Z /docker-entrypoint.sh: Looking for shell scripts in /docker-entrypoint.d/
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.208137508Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/10-listen-on-ipv6-by-default.sh
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.225245758Z 10-listen-on-ipv6-by-default.sh: info: Getting the checksum of /etc/nginx/conf.d/default.conf
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.518676425Z 10-listen-on-ipv6-by-default.sh: info: Enabled listen on IPv6 in /etc/nginx/conf.d/default.conf
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.518768216Z /docker-entrypoint.sh: Sourcing /docker-entrypoint.d/15-local-resolvers.envsh
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.518822800Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/20-envsubst-on-templates.sh
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.521914508Z 20-envsubst-on-templates.sh: Running envsubst on /etc/nginx/templates/default.conf.template to /etc/nginx/conf.d/default.conf
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.522959216Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/30-tune-worker-processes.sh
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.523654716Z /docker-entrypoint.sh: Launching /docker-entrypoint.d/40-swagger-ui.sh
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.777493591Z /docker-entrypoint.sh: Configuration complete; ready for start up
+algobloom-gateway              | 2026-12-08T17:05:21.519150504Z 2026/12/08 17:05:21 [query] get problem by id failed: get problem by id: context canceled
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.786235175Z 2026/12/08 16:56:59 [notice] 1#1: using the "epoll" event method
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.786250550Z 2026/12/08 16:56:59 [notice] 1#1: nginx/1.26.0
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.786252133Z 2026/12/08 16:56:59 [notice] 1#1: built by gcc 13.2.1 20231014 (Alpine 13.2.1_git20231014) 
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.786253675Z 2026/12/08 16:56:59 [notice] 1#1: OS: Linux 6.12.76-linuxkit
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.786254508Z 2026/12/08 16:56:59 [notice] 1#1: getrlimit(RLIMIT_NOFILE): 1048576:1048576
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.787192050Z 2026/12/08 16:56:59 [notice] 1#1: start worker processes
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.787447216Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 62
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.787605758Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 63
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.787758425Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 64
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.787869008Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 65
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.788018841Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 66
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.788703258Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 67
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.789435341Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 68
+algobloom-swagger-ui-dev       | 2026-12-08T16:56:59.789450091Z 2026/12/08 16:56:59 [notice] 1#1: start worker process 69
+algobloom-ai-service           | 2026-12-08T17:02:27.673225465Z 2026-12-08 17:02:27,672 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-25ad27b986174c398c5423430c4245ce
+algobloom-ai-service           | 2026-12-08T17:02:37.921081387Z 2026-12-08 17:02:37,920 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-503c69e919634dce93a55c4215bbce68
+algobloom-ai-service           | 2026-12-08T17:02:48.168558627Z 2026-12-08 17:02:48,168 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-97638618325b4b33866ac7072732ce68
+algobloom-ai-service           | 2026-12-08T17:02:58.428311882Z 2026-12-08 17:02:58,428 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-56b00a67740c477284c4a38add02d818
+algobloom-ai-service           | 2026-12-08T17:03:08.745231846Z 2026-12-08 17:03:08,744 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-388a22e4240a4f61a9946a1bc35d36f1
+algobloom-ai-service           | 2026-12-08T17:03:11.646296222Z 2026-12-08 17:03:11,645 INFO algobloom.ai.access POST /internal/ai/generate-problem -> 200 in 77530ms request_id=req-a9c46e8c-01bb-47d0-8b2d-f46ff09e24e8
+algobloom-ai-service           | 2026-12-08T17:03:18.961706878Z 2026-12-08 17:03:18,961 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-a2060776b81a43b99c4fb88f17846614
+algobloom-ai-service           | 2026-12-08T17:03:29.214718966Z 2026-12-08 17:03:29,214 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-634541161aba4703b891afb06559fa7e
+algobloom-ai-service           | 2026-12-08T17:03:39.478367054Z 2026-12-08 17:03:39,478 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-9c3bd1a7627145f39ae6dc656ba576a4
+algobloom-ai-service           | 2026-12-08T17:03:49.740735045Z 2026-12-08 17:03:49,740 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-6d4f3f3a3c0d4e698a3f29733a9fb166
+algobloom-ai-service           | 2026-12-08T17:04:00.005001675Z 2026-12-08 17:04:00,004 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-8586ff83b54c44b5a8ac45af5c43e0b0
+algobloom-ai-service           | 2026-12-08T17:04:10.256086055Z 2026-12-08 17:04:10,255 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-6f6709f8bb4b4c2cb459b3f4cba1866e
+algobloom-ai-service           | 2026-12-08T17:04:20.521113753Z 2026-12-08 17:04:20,520 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-ab06909fb55e4143a54898831bfcf69a
+algobloom-ai-service           | 2026-12-08T17:04:30.774386967Z 2026-12-08 17:04:30,774 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-faf00707be6e42719efea467c0cb8661
+algobloom-ai-service           | 2026-12-08T17:04:41.021182847Z 2026-12-08 17:04:41,020 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-16eacdfc8fc2400cbcc64e563945aab2
+algobloom-ai-service           | 2026-12-08T17:04:51.271547337Z 2026-12-08 17:04:51,271 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-7790859678e244c2837ac80b76d11bf8
+algobloom-ai-service           | 2026-12-08T17:05:01.540353550Z 2026-12-08 17:05:01,540 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-3c3f3eadf6fc4c4580ff5d6024eacdd2
+algobloom-ai-service           | 2026-12-08T17:05:11.843798139Z 2026-12-08 17:05:11,843 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-3dd43b3357f344be8ebad4af71fae908
+algobloom-ai-service           | 2026-12-08T17:05:22.096257546Z 2026-12-08 17:05:22,095 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-6e1bda1ed77740eb856240976a2143ed
+algobloom-ai-service           | 2026-12-08T17:05:32.346327217Z 2026-12-08 17:05:32,346 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-83a0c915aaec4cd4b77672258c8a66ec
+algobloom-ai-service           | 2026-12-08T17:05:42.625892875Z 2026-12-08 17:05:42,625 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-21925d2ac82c433fa87cb10866f12b34
+algobloom-ai-service           | 2026-12-08T17:05:52.906330213Z 2026-12-08 17:05:52,906 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-8ea64d0d701c479293d0f9cc4c4cfa66
+algobloom-ai-service           | 2026-12-08T17:06:03.179702510Z 2026-12-08 17:06:03,179 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-479f7c522abb4e3d985b675a21b7a553
+algobloom-ai-service           | 2026-12-08T17:06:13.440934125Z 2026-12-08 17:06:13,440 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-cab0f19dda6d4fa4bd746a862be0501e
+algobloom-ai-service           | 2026-12-08T17:06:23.713304255Z 2026-12-08 17:06:23,712 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-6bda0758373f4692b285b1ab178d9a09
+algobloom-ai-service           | 2026-12-08T17:06:33.977731510Z 2026-12-08 17:06:33,977 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-07b0202dbf494025ab6963179bb47b20
+algobloom-ai-service           | 2026-12-08T17:06:44.244402959Z 2026-12-08 17:06:44,244 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-adafc93aad1948a1bb71a2a8a05e3cef
+algobloom-ai-service           | 2026-12-08T17:06:54.482008089Z 2026-12-08 17:06:54,481 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-71e3d2f4d57b45b9b23b0b9884709c1a
+algobloom-ai-service           | 2026-12-08T17:07:04.763107469Z 2026-12-08 17:07:04,762 INFO algobloom.ai.access GET /health -> 200 in 4ms request_id=req-eb8a137a5a0549bb96f16935608a9cc7
+algobloom-ai-service           | 2026-12-08T17:07:15.024001542Z 2026-12-08 17:07:15,023 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-9d2ea3e064384cff90dfa46e530edb0a
+algobloom-ai-service           | 2026-12-08T17:07:25.294706881Z 2026-12-08 17:07:25,294 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-d801390d9bed45929020aff54ef0318e
+algobloom-ai-service           | 2026-12-08T17:07:35.537258469Z 2026-12-08 17:07:35,537 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-e25208821395422383be0affe88a18b9
+algobloom-ai-service           | 2026-12-08T17:07:45.806139501Z 2026-12-08 17:07:45,805 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-1525a0b35f9e49eda64b0b4c54e25c5a
+algobloom-ai-service           | 2026-12-08T17:07:56.069405464Z 2026-12-08 17:07:56,068 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-de56754a413046a38dfd5de7bf30927b
+algobloom-ai-service           | 2026-12-08T17:08:06.347890136Z 2026-12-08 17:08:06,347 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-0f04cafaf08842b7a9d75b54890d7c86
+algobloom-ai-service           | 2026-12-08T17:08:10.280556305Z 2026-12-08 17:08:10,280 INFO httpx2 HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+algobloom-ai-service           | 2026-12-08T17:08:14.846431167Z 2026-12-08 17:08:14,846 INFO httpx2 HTTP Request: POST https://openrouter.ai/api/v1/chat/completions "HTTP/1.1 200 OK"
+algobloom-ai-service           | 2026-12-08T17:08:16.412682418Z 2026-12-08 17:08:16,412 INFO algobloom.ai.access POST /internal/ai/analyze-complexity -> 200 in 10755ms request_id=req-ab08cec6-df06-4cba-b9b2-594b61071f24
+algobloom-ai-service           | 2026-12-08T17:08:16.599053752Z 2026-12-08 17:08:16,598 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-d2552a667f724eba957bb0d032533e1b
+algobloom-ai-service           | 2026-12-08T17:08:26.866927965Z 2026-12-08 17:08:26,866 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-dabc548362ce4ef3b43c916c54710b57
+algobloom-ai-service           | 2026-12-08T17:08:37.116351470Z 2026-12-08 17:08:37,116 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-7a3a96af818c4797a440108ac9d2d95a
+algobloom-ai-service           | 2026-12-08T17:08:47.373339169Z 2026-12-08 17:08:47,372 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-88d1e038f8b04b96a213bcc438c33ff0
+algobloom-ai-service           | 2026-12-08T17:08:57.621413757Z 2026-12-08 17:08:57,621 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-5ef123b80c104f3fbbaac4d3ff8d7ae6
+algobloom-ai-service           | 2026-12-08T17:09:07.904533803Z 2026-12-08 17:09:07,904 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-e89681c46a5c43fc923f97b13140d1ee
+algobloom-ai-service           | 2026-12-08T17:09:18.158439169Z 2026-12-08 17:09:18,158 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-54de24fe925e43878deeebbfa637237c
+algobloom-ai-service           | 2026-12-08T17:09:28.419688507Z 2026-12-08 17:09:28,419 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-e31d92b9a8e74de4b845bb4295720563
+algobloom-ai-service           | 2026-12-08T17:09:38.697462262Z 2026-12-08 17:09:38,697 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-6da2b5f5c9fa4033b20a96645a1cfad1
+algobloom-ai-service           | 2026-12-08T17:09:48.978108961Z 2026-12-08 17:09:48,977 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-9aeb28165e2b4316a2337c0a7d3f142f
+algobloom-ai-service           | 2026-12-08T17:09:59.189450383Z 2026-12-08 17:09:59,189 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-38888ea66fca4d97ba1461d2fac68dda
+algobloom-ai-service           | 2026-12-08T17:10:09.465524304Z 2026-12-08 17:10:09,465 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-bbf41256ef1c49908168635b363366f1
+algobloom-ai-service           | 2026-12-08T17:10:19.709335836Z 2026-12-08 17:10:19,709 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-255a28e88e434369866915633b55ebf9
+algobloom-ai-service           | 2026-12-08T17:10:29.984902466Z 2026-12-08 17:10:29,984 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-b51e144dd9074853a2870ec6ee1c8157
+algobloom-ai-service           | 2026-12-08T17:10:40.379517513Z 2026-12-08 17:10:40,379 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-3ce3f6b8f34d4867ade8cbcad66caf8f
+algobloom-ai-service           | 2026-12-08T17:10:50.629803003Z 2026-12-08 17:10:50,629 INFO algobloom.ai.access GET /health -> 200 in 2ms request_id=req-13f1f83553f04a2288f4ab302aa6f999
+algobloom-ai-service           | 2026-12-08T17:11:00.908632133Z 2026-12-08 17:11:00,908 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-0b5a15bbd75f443caaed241c6a404e0e
+algobloom-ai-service           | 2026-12-08T17:11:11.177322138Z 2026-12-08 17:11:11,177 INFO algobloom.ai.access GET /health -> 200 in 0ms request_id=req-8ae5e2c537d84a7f88fab4b5e798589a
+algobloom-ai-service           | 2026-12-08T17:11:21.430357796Z 2026-12-08 17:11:21,429 INFO algobloom.ai.access GET /health -> 200 in 1ms request_id=req-658623cb935043ce9497727ca6da68f1
+algobloom-postgres             | 2026-12-08T16:56:43.800689125Z The files belonging to this database system will be owned by user "postgres".
+algobloom-postgres             | 2026-12-08T16:56:43.800732042Z This user must also own the server process.
+algobloom-postgres             | 2026-12-08T16:56:43.800736167Z 
+algobloom-postgres             | 2026-12-08T16:56:43.800803792Z The database cluster will be initialized with locale "en_US.utf8".
+algobloom-postgres             | 2026-12-08T16:56:43.800807875Z The default database encoding has accordingly been set to "UTF8".
+algobloom-postgres             | 2026-12-08T16:56:43.800809084Z The default text search configuration will be set to "english".
+algobloom-postgres             | 2026-12-08T16:56:43.800810000Z 
+algobloom-postgres             | 2026-12-08T16:56:43.800810875Z Data page checksums are disabled.
+algobloom-postgres             | 2026-12-08T16:56:43.800811667Z 
+algobloom-postgres             | 2026-12-08T16:56:43.800812417Z fixing permissions on existing directory /var/lib/postgresql/data ... ok
+algobloom-postgres             | 2026-12-08T16:56:43.801670459Z creating subdirectories ... ok
+algobloom-postgres             | 2026-12-08T16:56:43.801677500Z selecting dynamic shared memory implementation ... posix
+algobloom-postgres             | 2026-12-08T16:56:43.824129959Z selecting default max_connections ... 100
+algobloom-postgres             | 2026-12-08T16:56:43.836489209Z selecting default shared_buffers ... 128MB
+algobloom-postgres             | 2026-12-08T16:56:43.860073917Z selecting default time zone ... UTC
+algobloom-postgres             | 2026-12-08T16:56:43.860541542Z creating configuration files ... ok
+algobloom-postgres             | 2026-12-08T16:56:43.953814584Z running bootstrap script ... ok
+algobloom-postgres             | 2026-12-08T16:56:44.069221917Z sh: line 0: locale: not found
+algobloom-postgres             | 2026-12-08T16:56:44.069310459Z 2026-12-08 16:56:44.069 UTC [34] WARNING:  no usable system locales were found
+algobloom-postgres             | 2026-12-08T16:56:44.292613709Z performing post-bootstrap initialization ... ok
+algobloom-postgres             | 2026-12-08T16:56:44.366421376Z initdb: warning: enabling "trust" authentication for local connections
+algobloom-postgres             | 2026-12-08T16:56:44.366450751Z initdb: hint: You can change this by editing pg_hba.conf or using the option -A, or --auth-local and --auth-host, the next time you run initdb.
+algobloom-postgres             | 2026-12-08T16:56:44.366426376Z syncing data to disk ... ok
+algobloom-postgres             | 2026-12-08T16:56:44.366455917Z 
+algobloom-postgres             | 2026-12-08T16:56:44.366456751Z 
+algobloom-postgres             | 2026-12-08T16:56:44.366457501Z Success. You can now start the database server using:
+algobloom-postgres             | 2026-12-08T16:56:44.366458334Z 
+algobloom-postgres             | 2026-12-08T16:56:44.366459042Z     pg_ctl -D /var/lib/postgresql/data -l logfile start
+algobloom-postgres             | 2026-12-08T16:56:44.366459834Z 
+algobloom-postgres             | 2026-12-08T16:56:44.390285376Z waiting for server to start....2026-12-08 16:56:44.390 UTC [40] LOG:  starting PostgreSQL 16.16 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+algobloom-postgres             | 2026-12-08T16:56:44.391152626Z 2026-12-08 16:56:44.391 UTC [40] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+algobloom-postgres             | 2026-12-08T16:56:44.393728917Z 2026-12-08 16:56:44.393 UTC [43] LOG:  database system was shut down at 2026-12-08 16:56:44 UTC
+algobloom-postgres             | 2026-12-08T16:56:44.396164334Z 2026-12-08 16:56:44.395 UTC [40] LOG:  database system is ready to accept connections
+algobloom-postgres             | 2026-12-08T16:56:44.487064501Z  done
+algobloom-postgres             | 2026-12-08T16:56:44.487082626Z server started
+algobloom-postgres             | 2026-12-08T16:56:44.536746709Z CREATE DATABASE
+algobloom-postgres             | 2026-12-08T16:56:44.537184876Z 
+algobloom-postgres             | 2026-12-08T16:56:44.537219417Z 
+algobloom-postgres             | 2026-12-08T16:56:44.537226167Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/001_init.sql
+algobloom-postgres             | 2026-12-08T16:56:44.549181751Z CREATE EXTENSION
+algobloom-postgres             | 2026-12-08T16:56:44.553963917Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.557400584Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.565369542Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.566581001Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.567886417Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.569903209Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.570893792Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.574355584Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.575344126Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.576451626Z CREATE INDEX
+algobloom-redis                | 2026-12-08T16:56:43.774910417Z 1:C 08 Dec 2026 16:56:43.774 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+algobloom-postgres             | 2026-12-08T16:56:44.577375376Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.580290167Z CREATE TABLE
+algobloom-postgres             | 2026-12-08T16:56:44.581346792Z CREATE INDEX
+algobloom-postgres             | 2026-12-08T16:56:44.582210834Z CREATE INDEX
+algobloom-redis                | 2026-12-08T16:56:43.775010250Z 1:C 08 Dec 2026 16:56:43.774 * Redis version=7.4.12, bits=64, commit=00000000, modified=0, pid=1, just started
+algobloom-redis                | 2026-12-08T16:56:43.775013459Z 1:C 08 Dec 2026 16:56:43.774 * Configuration loaded
+algobloom-redis                | 2026-12-08T16:56:43.775916042Z 1:M 08 Dec 2026 16:56:43.775 * monotonic clock: POSIX clock_gettime
+algobloom-redis                | 2026-12-08T16:56:43.778707792Z 1:M 08 Dec 2026 16:56:43.778 * Running mode=standalone, port=6379.
+algobloom-postgres             | 2026-12-08T16:56:44.585773751Z CREATE TABLE
+algobloom-redis                | 2026-12-08T16:56:43.779448792Z 1:M 08 Dec 2026 16:56:43.779 * Server initialized
+algobloom-postgres             | 2026-12-08T16:56:44.586150167Z 
+algobloom-postgres             | 2026-12-08T16:56:44.586165501Z 
+algobloom-postgres             | 2026-12-08T16:56:44.586168459Z /usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/002_seed.sql
+algobloom-postgres             | 2026-12-08T16:56:44.591760251Z INSERT 0 2
+algobloom-postgres             | 2026-12-08T16:56:44.592392209Z INSERT 0 8
+algobloom-postgres             | 2026-12-08T16:56:44.593543292Z INSERT 0 1
+algobloom-postgres             | 2026-12-08T16:56:44.594253834Z INSERT 0 2
+algobloom-postgres             | 2026-12-08T16:56:44.594620209Z 
+algobloom-redis                | 2026-12-08T16:56:43.781119667Z 1:M 08 Dec 2026 16:56:43.780 * Creating AOF base file appendonly.aof.1.base.rdb on server start
+algobloom-postgres             | 2026-12-08T16:56:44.594624751Z 
+algobloom-postgres             | 2026-12-08T16:56:44.595097417Z waiting for server to shut down....2026-12-08 16:56:44.595 UTC [40] LOG:  received fast shutdown request
+algobloom-postgres             | 2026-12-08T16:56:44.595650459Z 2026-12-08 16:56:44.595 UTC [40] LOG:  aborting any active transactions
+algobloom-postgres             | 2026-12-08T16:56:44.596715001Z 2026-12-08 16:56:44.596 UTC [40] LOG:  background worker "logical replication launcher" (PID 46) exited with exit code 1
+algobloom-postgres             | 2026-12-08T16:56:44.597238834Z 2026-12-08 16:56:44.597 UTC [41] LOG:  shutting down
+algobloom-postgres             | 2026-12-08T16:56:44.597846126Z 2026-12-08 16:56:44.597 UTC [41] LOG:  checkpoint starting: shutdown immediate
+algobloom-redis                | 2026-12-08T16:56:43.783630459Z 1:M 08 Dec 2026 16:56:43.783 * Creating AOF incr file appendonly.aof.1.incr.aof on server start
+algobloom-redis                | 2026-12-08T16:56:43.783668584Z 1:M 08 Dec 2026 16:56:43.783 * Ready to accept connections tcp
+algobloom-postgres             | 2026-12-08T16:56:44.627699959Z 2026-12-08 16:56:44.627 UTC [41] LOG:  checkpoint complete: wrote 983 buffers (6.0%); 0 WAL file(s) added, 0 removed, 0 recycled; write=0.012 s, sync=0.017 s, total=0.031 s; sync files=339, longest=0.006 s, average=0.001 s; distance=4636 kB, estimate=4636 kB; lsn=0/19900A8, redo lsn=0/19900A8
+algobloom-postgres             | 2026-12-08T16:56:44.630322209Z 2026-12-08 16:56:44.630 UTC [40] LOG:  database system is shut down
+algobloom-postgres             | 2026-12-08T16:56:44.698935084Z  done
+algobloom-postgres             | 2026-12-08T16:56:44.698952626Z server stopped
+algobloom-postgres             | 2026-12-08T16:56:44.699494959Z 
+algobloom-postgres             | 2026-12-08T16:56:44.699501209Z PostgreSQL init process complete; ready for start up.
+algobloom-postgres             | 2026-12-08T16:56:44.699509667Z 
+algobloom-postgres             | 2026-12-08T16:56:44.709484834Z 2026-12-08 16:56:44.709 UTC [1] LOG:  starting PostgreSQL 16.16 on aarch64-unknown-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+algobloom-postgres             | 2026-12-08T16:56:44.709542126Z 2026-12-08 16:56:44.709 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+algobloom-postgres             | 2026-12-08T16:56:44.709546167Z 2026-12-08 16:56:44.709 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+algobloom-postgres             | 2026-12-08T16:56:44.710725709Z 2026-12-08 16:56:44.710 UTC [1] LOG:  listening on Unix socket "/run/postgresql/.s.PGSQL.5432"
+algobloom-postgres             | 2026-12-08T16:56:44.712920459Z 2026-12-08 16:56:44.712 UTC [60] LOG:  database system was shut down at 2026-12-08 16:56:44 UTC
+algobloom-postgres             | 2026-12-08T16:56:44.715248667Z 2026-12-08 16:56:44.715 UTC [1] LOG:  database system is ready to accept connections
+algobloom-postgres             | 2026-12-08T17:01:44.751319792Z 2026-12-08 17:01:44.750 UTC [58] LOG:  checkpoint starting: time
+algobloom-postgres             | 2026-12-08T17:01:53.856832547Z 2026-12-08 17:01:53.856 UTC [58] LOG:  checkpoint complete: wrote 89 buffers (0.5%); 0 WAL file(s) added, 0 removed, 0 recycled; write=9.095 s, sync=0.006 s, total=9.107 s; sync files=39, longest=0.001 s, average=0.001 s; distance=322 kB, estimate=322 kB; lsn=0/19E0948, redo lsn=0/19E0910
+algobloom-postgres             | 2026-12-08T17:06:44.907776001Z 2026-12-08 17:06:44.907 UTC [58] LOG:  checkpoint starting: time
+algobloom-postgres             | 2026-12-08T17:06:47.148249335Z 2026-12-08 17:06:47.147 UTC [58] LOG:  checkpoint complete: wrote 22 buffers (0.1%); 0 WAL file(s) added, 0 removed, 0 recycled; write=2.229 s, sync=0.004 s, total=2.241 s; sync files=21, longest=0.002 s, average=0.001 s; distance=21 kB, estimate=292 kB; lsn=0/19E5EE0, redo lsn=0/19E5EA8
