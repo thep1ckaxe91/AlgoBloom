@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -10,6 +12,31 @@ import (
 	gwredis "github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/redis"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
 )
+
+type requestIDContextKey struct{}
+
+// WithRequestID attaches a correlation X-Request-ID to ctx for downstream internal AI calls.
+func WithRequestID(ctx context.Context, requestID string) context.Context {
+	trimmed := strings.TrimSpace(requestID)
+	if trimmed == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, requestIDContextKey{}, trimmed)
+}
+
+// RequestIDFromContext returns the X-Request-ID attached to ctx, or "" if absent.
+func RequestIDFromContext(ctx context.Context) string {
+	if ctx == nil {
+		return ""
+	}
+	if reqID, ok := ctx.Value(requestIDContextKey{}).(string); ok {
+		return reqID
+	}
+	return ""
+}
+
+// DefaultMaxConcurrentGenerations caps concurrent in-flight background problem generations.
+const DefaultMaxConcurrentGenerations = 4
 
 var (
 	ErrNotFound    = errors.New("resource not found")
@@ -45,6 +72,7 @@ func (e *ValidationError) Unwrap() error {
 type RateLimitError struct {
 	RetryAfterSeconds int
 	Message           string
+	UpstreamCode      string
 }
 
 func (e *RateLimitError) Error() string {
@@ -72,11 +100,14 @@ type ReadStore interface {
 // OrchestrationStore defines write, job, and ai_cache persistence methods.
 type OrchestrationStore interface {
 	ResolveTagsBySlugs(ctx context.Context, slugs []string) ([]repo.Tag, error)
-	CreateGeneratedProblemAndJob(ctx context.Context, params repo.CreateGeneratedProblemParams) (problemID, jobID string, err error)
+	CreatePendingProblemGenerateJob(ctx context.Context, requestedBy string, payload map[string]any) (jobID string, err error)
+	MarkJobRunning(ctx context.Context, jobID string) error
+	CreateGeneratedProblemForJob(ctx context.Context, jobID string, params repo.CreateGeneratedProblemParams) (problemID string, err error)
 	GetProblemForJudging(ctx context.Context, problemID string) (*repo.ProblemForJudging, error)
 	CreateSubmissionAndJob(ctx context.Context, params repo.CreateSubmissionAndJobParams) (submissionID, jobID string, err error)
 	GetJobByID(ctx context.Context, jobID string) (*repo.Job, error)
 	MarkJobFailed(ctx context.Context, jobID, errorCode, errorMessage string) error
+	MarkProblemAndJobFailed(ctx context.Context, jobID, problemID, errorCode, errorMessage string) error
 	ApplyVerifyResult(ctx context.Context, params repo.ApplyVerifyResultParams) error
 	ApplyJudgeResult(ctx context.Context, params repo.ApplyJudgeResultParams) error
 	GetSubmissionForAnalysis(ctx context.Context, submissionID string) (*repo.SubmissionForAnalysis, error)
@@ -93,19 +124,33 @@ type JobPublisher interface {
 // Orchestrator coordinates PostgreSQL state, internal AI Service calls (X-Internal-API-Key),
 // and Redis Streams job dispatch (`verify_jobs`, `judge_jobs`).
 type Orchestrator struct {
-	store        ReadStore
-	orchStore    OrchestrationStore
-	broker       JobPublisher
-	aiClient     AIClient
-	analyzeGroup singleflight.Group
-	now          func() time.Time
+	store           ReadStore
+	orchStore       OrchestrationStore
+	broker          JobPublisher
+	aiClient        AIClient
+	analyzeGroup    singleflight.Group
+	generateTimeout time.Duration
+	analyzeTimeout  time.Duration
+	bgMu            sync.Mutex
+	bgCtx           context.Context
+	bgCancel        context.CancelFunc
+	bgClosed        bool
+	bgWG            sync.WaitGroup
+	genSem          chan struct{}
+	now             func() time.Time
 }
 
 // NewOrchestrator creates an Orchestrator backed by ReadStore.
 func NewOrchestrator(store ReadStore) *Orchestrator {
+	bgCtx, bgCancel := context.WithCancel(context.Background())
 	return &Orchestrator{
-		store: store,
-		now:   time.Now,
+		store:           store,
+		generateTimeout: DefaultAIGenerateTimeout,
+		analyzeTimeout:  DefaultAIAnalyzeTimeout,
+		bgCtx:           bgCtx,
+		bgCancel:        bgCancel,
+		genSem:          make(chan struct{}, DefaultMaxConcurrentGenerations),
+		now:             time.Now,
 	}
 }
 
@@ -115,6 +160,53 @@ func (o *Orchestrator) WithOrchestration(orchStore OrchestrationStore, broker Jo
 	o.broker = broker
 	o.aiClient = aiClient
 	return o
+}
+
+// WithAITimeouts configures per-endpoint AI HTTP call timeouts for generation and complexity analysis.
+func (o *Orchestrator) WithAITimeouts(generateTimeout, analyzeTimeout time.Duration) *Orchestrator {
+	if generateTimeout > 0 {
+		o.generateTimeout = generateTimeout
+	}
+	if analyzeTimeout > 0 {
+		o.analyzeTimeout = analyzeTimeout
+	}
+	return o
+}
+
+// WithMaxConcurrentGenerations overrides the bounded concurrency cap for background problem generation.
+func (o *Orchestrator) WithMaxConcurrentGenerations(limit int) *Orchestrator {
+	if limit > 0 {
+		o.genSem = make(chan struct{}, limit)
+	}
+	return o
+}
+
+// Shutdown cancels in-flight background generation jobs and waits for them to finish or ctx to expire.
+func (o *Orchestrator) Shutdown(ctx context.Context) error {
+	o.bgMu.Lock()
+	if !o.bgClosed {
+		o.bgClosed = true
+		o.bgCancel()
+	}
+	o.bgMu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		o.bgWG.Wait()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// WaitBackgroundJobs waits for all currently queued/running background generation jobs without cancelling them.
+func (o *Orchestrator) WaitBackgroundJobs() {
+	o.bgWG.Wait()
 }
 
 // SetClock overrides the wall clock (intended for deterministic unit tests).

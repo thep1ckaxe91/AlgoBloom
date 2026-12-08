@@ -144,30 +144,70 @@ func (s *Store) ResolveTagsBySlugs(ctx context.Context, slugs []string) ([]Tag, 
 	return tags, nil
 }
 
-// CreateGeneratedProblemAndJob inserts a VERIFYING problem, its problem_tags, and a PENDING PROBLEM_GENERATE job atomically.
-func (s *Store) CreateGeneratedProblemAndJob(ctx context.Context, params CreateGeneratedProblemParams) (string, string, error) {
-	problemID := uuid.NewString()
+// CreatePendingProblemGenerateJob inserts an initial PENDING PROBLEM_GENERATE job with resource_id = NULL.
+func (s *Store) CreatePendingProblemGenerateJob(ctx context.Context, requestedBy string, payload map[string]any) (string, error) {
 	jobID := uuid.NewString()
+	payloadJSON, err := marshalJSONObject(payload)
+	if err != nil {
+		return "", fmt.Errorf("marshal job payload: %w", err)
+	}
+
+	const insertJobSQL = `
+		INSERT INTO jobs (id, type, status, requested_by, resource_type, resource_id, payload)
+		VALUES ($1, 'PROBLEM_GENERATE', 'PENDING', $2, 'PROBLEM', NULL, $3::jsonb)
+	`
+	if _, err := s.pool.Exec(ctx, insertJobSQL, jobID, requestedBy, string(payloadJSON)); err != nil {
+		return "", fmt.Errorf("insert pending problem generation job: %w", err)
+	}
+	return jobID, nil
+}
+
+// MarkJobRunning transitions a PENDING job to RUNNING when background execution begins.
+func (s *Store) MarkJobRunning(ctx context.Context, jobID string) error {
+	const query = `
+		UPDATE jobs
+		SET status = 'RUNNING', updated_at = NOW()
+		WHERE id = $1 AND status = 'PENDING'
+	`
+	if _, err := s.pool.Exec(ctx, query, jobID); err != nil {
+		return fmt.Errorf("mark job running: %w", err)
+	}
+	return nil
+}
+
+// CreateGeneratedProblemForJob inserts a VERIFYING problem + problem_tags and attaches jobs.resource_id atomically.
+func (s *Store) CreateGeneratedProblemForJob(ctx context.Context, jobID string, params CreateGeneratedProblemParams) (string, error) {
+	problemID := uuid.NewString()
 	storagePath := "/data/problems/" + problemID
 
 	samplesJSON, err := json.Marshal(nonNilSampleCases(params.SampleCases))
 	if err != nil {
-		return "", "", fmt.Errorf("marshal sample_cases: %w", err)
+		return "", fmt.Errorf("marshal sample_cases: %w", err)
 	}
 	tiersJSON, err := json.Marshal(nonNilSubtaskTiers(params.SubtaskTiers))
 	if err != nil {
-		return "", "", fmt.Errorf("marshal subtask_tiers: %w", err)
-	}
-	payloadJSON, err := marshalJSONObject(params.JobPayload)
-	if err != nil {
-		return "", "", fmt.Errorf("marshal job payload: %w", err)
+		return "", fmt.Errorf("marshal subtask_tiers: %w", err)
 	}
 
 	slug := params.Slug
 	for attempt := 0; attempt < 2; attempt++ {
 		tx, err := s.pool.Begin(ctx)
 		if err != nil {
-			return "", "", fmt.Errorf("begin create generated problem tx: %w", err)
+			return "", fmt.Errorf("begin create generated problem tx: %w", err)
+		}
+
+		var currentStatus string
+		err = tx.QueryRow(ctx, `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`, jobID).Scan(&currentStatus)
+		if err != nil {
+			_ = tx.Rollback(ctx)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return "", fmt.Errorf("problem generation job %s not found: %w", jobID, ErrNotFound)
+			}
+			return "", fmt.Errorf("lock problem generation job %s: %w", jobID, err)
+		}
+		if currentStatus == "COMPLETED" || currentStatus == "FAILED" {
+			_ = tx.Rollback(ctx)
+			return "", fmt.Errorf("problem generation job %s is already %s", jobID, currentStatus)
 		}
 
 		const insertProblemSQL = `
@@ -192,32 +232,33 @@ func (s *Store) CreateGeneratedProblemAndJob(ctx context.Context, params CreateG
 				slug = fmt.Sprintf("%s-%s", params.Slug, problemID[:8])
 				continue
 			}
-			return "", "", fmt.Errorf("insert problem: %w", err)
+			return "", fmt.Errorf("insert problem: %w", err)
 		}
 
 		for _, tagID := range params.TagIDs {
 			if _, err := tx.Exec(ctx, `INSERT INTO problem_tags (problem_id, tag_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`, problemID, tagID); err != nil {
 				_ = tx.Rollback(ctx)
-				return "", "", fmt.Errorf("insert problem_tag: %w", err)
+				return "", fmt.Errorf("insert problem_tag: %w", err)
 			}
 		}
 
-		const insertJobSQL = `
-			INSERT INTO jobs (id, type, status, requested_by, resource_type, resource_id, payload)
-			VALUES ($1, 'PROBLEM_GENERATE', 'PENDING', $2, 'PROBLEM', $3, $4::jsonb)
+		const updateJobSQL = `
+			UPDATE jobs
+			SET resource_type = 'PROBLEM', resource_id = $2, updated_at = NOW()
+			WHERE id = $1
 		`
-		if _, err := tx.Exec(ctx, insertJobSQL, jobID, params.CreatedBy, problemID, string(payloadJSON)); err != nil {
+		if _, err := tx.Exec(ctx, updateJobSQL, jobID, problemID); err != nil {
 			_ = tx.Rollback(ctx)
-			return "", "", fmt.Errorf("insert problem generation job: %w", err)
+			return "", fmt.Errorf("attach problem to job: %w", err)
 		}
 
 		if err := tx.Commit(ctx); err != nil {
-			return "", "", fmt.Errorf("commit generated problem tx: %w", err)
+			return "", fmt.Errorf("commit generated problem tx: %w", err)
 		}
-		return problemID, jobID, nil
+		return problemID, nil
 	}
 
-	return "", "", fmt.Errorf("failed to insert problem after slug retry")
+	return "", fmt.Errorf("failed to insert problem after slug retry")
 }
 
 // GetProblemForJudging loads internal problem metadata needed for submission dispatch and Big-O analysis.
@@ -332,15 +373,50 @@ func (s *Store) GetJobByID(ctx context.Context, jobID string) (*Job, error) {
 	return &j, nil
 }
 
-// MarkJobFailed marks a job as FAILED (e.g. if stream enqueue fails after DB commit).
+// MarkJobFailed marks a non-terminal job as FAILED (e.g. if AI generation or stream enqueue fails).
 func (s *Store) MarkJobFailed(ctx context.Context, jobID, errorCode, errorMessage string) error {
 	const query = `
 		UPDATE jobs
 		SET status = 'FAILED', error_code = $2, error_message = $3, updated_at = NOW(), completed_at = NOW()
-		WHERE id = $1
+		WHERE id = $1 AND status NOT IN ('COMPLETED', 'FAILED')
 	`
 	if _, err := s.pool.Exec(ctx, query, jobID, errorCode, errorMessage); err != nil {
 		return fmt.Errorf("mark job failed: %w", err)
+	}
+	return nil
+}
+
+// MarkProblemAndJobFailed marks both a non-terminal job and its VERIFYING problem as FAILED atomically.
+func (s *Store) MarkProblemAndJobFailed(ctx context.Context, jobID, problemID, errorCode, errorMessage string) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin mark problem and job failed tx: %w", err)
+	}
+
+	const updateJobSQL = `
+		UPDATE jobs
+		SET status = 'FAILED', error_code = $2, error_message = $3, updated_at = NOW(), completed_at = NOW()
+		WHERE id = $1 AND status NOT IN ('COMPLETED', 'FAILED')
+	`
+	if _, err := tx.Exec(ctx, updateJobSQL, jobID, errorCode, errorMessage); err != nil {
+		_ = tx.Rollback(ctx)
+		return fmt.Errorf("mark job failed in tx: %w", err)
+	}
+
+	if problemID != "" {
+		const updateProblemSQL = `
+			UPDATE problems
+			SET status = 'FAILED', version = version + 1, updated_at = NOW()
+			WHERE id = $1 AND status = 'VERIFYING'
+		`
+		if _, err := tx.Exec(ctx, updateProblemSQL, problemID); err != nil {
+			_ = tx.Rollback(ctx)
+			return fmt.Errorf("mark verifying problem failed in tx: %w", err)
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("commit mark problem and job failed tx: %w", err)
 	}
 	return nil
 }

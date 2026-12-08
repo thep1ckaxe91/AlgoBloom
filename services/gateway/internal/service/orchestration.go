@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"strings"
 	"time"
 
@@ -53,8 +54,8 @@ type BigOAnalysisResult struct {
 	Cached             bool     `json:"cached"`
 }
 
-// GenerateProblem calls internal AI Service, persists a VERIFYING problem + PENDING job,
-// and dispatches `verify_jobs` onto Redis Streams.
+// GenerateProblem validates request + tags, persists a PENDING job, returns 202 Accepted immediately,
+// and dispatches AI generation -> VERIFYING problem persistence -> `verify_jobs` in a managed background goroutine.
 func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, input GenerateProblemInput) (*AcceptedJobResult, error) {
 	if o.orchStore == nil || o.broker == nil || o.aiClient == nil {
 		return nil, fmt.Errorf("problem generation dependencies are not configured")
@@ -94,7 +95,106 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 		}
 	}
 
-	generated, err := o.aiClient.GenerateProblem(ctx, AIGenerateProblemRequest{
+	reqID := RequestIDFromContext(ctx)
+
+	select {
+	case o.genSem <- struct{}{}:
+	default:
+		return nil, &RateLimitError{
+			RetryAfterSeconds: 15,
+			Message:           "Too many concurrent problem generation jobs in progress. Retry after backoff.",
+		}
+	}
+	releaseSem := true
+	defer func() {
+		if releaseSem {
+			<-o.genSem
+		}
+	}()
+
+	o.bgMu.Lock()
+	if o.bgClosed {
+		o.bgMu.Unlock()
+		return nil, fmt.Errorf("gateway is shutting down")
+	}
+	o.bgMu.Unlock()
+
+	tagIDs := make([]string, 0, len(resolvedTags))
+	for _, t := range resolvedTags {
+		tagIDs = append(tagIDs, t.ID)
+	}
+
+	jobPayload := map[string]any{
+		"tags":              uniqueSlugs,
+		"difficulty":        input.Difficulty,
+		"target_student_id": input.TargetStudentID,
+		"time_limit_ms":     input.TimeLimitMS,
+		"memory_limit_mb":   input.MemoryLimitMB,
+	}
+
+	jobID, err := o.orchStore.CreatePendingProblemGenerateJob(ctx, teacherID, jobPayload)
+	if err != nil {
+		return nil, err
+	}
+
+	o.bgMu.Lock()
+	if o.bgClosed {
+		o.bgMu.Unlock()
+		o.markBackgroundJobFailed(jobID, "GATEWAY_SHUTDOWN", "Gateway is shutting down before generation started.")
+		return nil, fmt.Errorf("gateway is shutting down")
+	}
+	o.bgWG.Add(1)
+	bgCtx := o.bgCtx
+	o.bgMu.Unlock()
+
+	releaseSem = false
+	go o.runGenerateProblemBackground(bgCtx, reqID, jobID, teacherID, uniqueSlugs, tagIDs, input, weaknessCtx, jobPayload)
+
+	return &AcceptedJobResult{
+		JobID:   jobID,
+		Type:    "PROBLEM_GENERATE",
+		Status:  "PENDING",
+		PollURL: "/api/v1/jobs/" + jobID,
+	}, nil
+}
+
+func (o *Orchestrator) runGenerateProblemBackground(
+	bgCtx context.Context,
+	reqID string,
+	jobID string,
+	teacherID string,
+	uniqueSlugs []string,
+	tagIDs []string,
+	input GenerateProblemInput,
+	weaknessCtx *AIStudentWeaknessContext,
+	jobPayload map[string]any,
+) {
+	defer o.bgWG.Done()
+	defer func() { <-o.genSem }()
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("[orchestration] panic in background generate job %s: %v", jobID, r)
+			o.markBackgroundJobFailed(jobID, "INTERNAL_ERROR", "Unexpected internal error during problem generation.")
+		}
+	}()
+
+	runCtx, runCancel := context.WithTimeout(bgCtx, 5*time.Second)
+	err := o.orchStore.MarkJobRunning(runCtx, jobID)
+	runCancel()
+	if err != nil {
+		log.Printf("[orchestration] mark job %s RUNNING failed: %v", jobID, err)
+		if bgCtx.Err() != nil {
+			o.markBackgroundJobFailed(jobID, "GATEWAY_SHUTDOWN", "Gateway shut down while problem generation was in progress.")
+			return
+		}
+	}
+
+	genTimeout := o.generateTimeout
+	if genTimeout <= 0 {
+		genTimeout = DefaultAIGenerateTimeout
+	}
+	aiCtx, aiCancel := context.WithTimeout(WithRequestID(bgCtx, reqID), genTimeout)
+	generated, err := o.aiClient.GenerateProblem(aiCtx, AIGenerateProblemRequest{
 		Tags:                   uniqueSlugs,
 		Difficulty:             input.Difficulty,
 		TimeLimitMS:            input.TimeLimitMS,
@@ -102,15 +202,21 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 		StudentWeaknessContext: weaknessCtx,
 	})
 	if err != nil {
-		return nil, err
+		errCode, errMsg := classifyAIGenerateError(bgCtx, aiCtx, err)
+		aiCancel()
+		log.Printf("[orchestration] background generate job %s failed (%s): %v", jobID, errCode, err)
+		o.markBackgroundJobFailed(jobID, errCode, errMsg)
+		return
+	}
+	aiCancel()
+
+	if bgCtx.Err() != nil {
+		o.markBackgroundJobFailed(jobID, "GATEWAY_SHUTDOWN", "Gateway shut down before generated problem could be persisted.")
+		return
 	}
 
-	tagIDs := make([]string, 0, len(resolvedTags))
-	for _, t := range resolvedTags {
-		tagIDs = append(tagIDs, t.ID)
-	}
-
-	problemID, jobID, err := o.orchStore.CreateGeneratedProblemAndJob(ctx, repo.CreateGeneratedProblemParams{
+	dbCtx, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	problemID, err := o.orchStore.CreateGeneratedProblemForJob(dbCtx, jobID, repo.CreateGeneratedProblemParams{
 		Slug:                 generated.Slug,
 		Title:                generated.Title,
 		StatementMD:          generated.StatementMD,
@@ -127,16 +233,13 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 		ReferenceSolutionCPP: generated.ReferenceSolutionCPP,
 		CreatedBy:            teacherID,
 		TagIDs:               tagIDs,
-		JobPayload: map[string]any{
-			"tags":              uniqueSlugs,
-			"difficulty":        input.Difficulty,
-			"target_student_id": input.TargetStudentID,
-			"time_limit_ms":     input.TimeLimitMS,
-			"memory_limit_mb":   input.MemoryLimitMB,
-		},
+		JobPayload:           jobPayload,
 	})
+	dbCancel()
 	if err != nil {
-		return nil, err
+		log.Printf("[orchestration] persist generated problem for job %s failed: %v", jobID, err)
+		o.markBackgroundJobFailed(jobID, "PERSIST_PROBLEM_FAILED", err.Error())
+		return
 	}
 
 	tiers := make([]gwredis.SubtaskTierPayload, 0, len(generated.SubtaskTiers))
@@ -149,7 +252,8 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 		})
 	}
 
-	if _, err := o.broker.PublishVerifyJob(ctx, gwredis.VerifyJobMessage{
+	pubCtx, pubCancel := context.WithTimeout(context.Background(), 10*time.Second)
+	_, err = o.broker.PublishVerifyJob(pubCtx, gwredis.VerifyJobMessage{
 		JobID:                jobID,
 		ProblemID:            problemID,
 		GeneratorCode:        generated.GeneratorCode,
@@ -158,17 +262,54 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 		MemoryLimitMB:        input.MemoryLimitMB,
 		SubtaskTiers:         tiers,
 		EnqueuedAt:           o.now().UTC().Format(time.RFC3339),
-	}); err != nil {
-		_ = o.orchStore.MarkJobFailed(context.Background(), jobID, "BROKER_ENQUEUE_FAILED", err.Error())
-		return nil, fmt.Errorf("publish verify_jobs: %w", err)
+	})
+	pubCancel()
+	if err != nil {
+		log.Printf("[orchestration] publish verify_jobs for job %s problem %s failed: %v", jobID, problemID, err)
+		failCtx, failCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer failCancel()
+		if markErr := o.orchStore.MarkProblemAndJobFailed(failCtx, jobID, problemID, "BROKER_ENQUEUE_FAILED", err.Error()); markErr != nil {
+			log.Printf("[orchestration] MarkProblemAndJobFailed(%s, %s) failed: %v", jobID, problemID, markErr)
+		}
 	}
+}
 
-	return &AcceptedJobResult{
-		JobID:   jobID,
-		Type:    "PROBLEM_GENERATE",
-		Status:  "PENDING",
-		PollURL: "/api/v1/jobs/" + jobID,
-	}, nil
+func (o *Orchestrator) markBackgroundJobFailed(jobID, errCode, errMsg string) {
+	failCtx, failCancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer failCancel()
+	if err := o.orchStore.MarkJobFailed(failCtx, jobID, errCode, errMsg); err != nil {
+		log.Printf("[orchestration] MarkJobFailed(%s, %s) failed: %v", jobID, errCode, err)
+	}
+}
+
+func classifyAIGenerateError(bgCtx, aiCtx context.Context, err error) (string, string) {
+	if bgCtx.Err() != nil {
+		return "GATEWAY_SHUTDOWN", "Gateway shut down while problem generation was in progress."
+	}
+	var rateErr *RateLimitError
+	if errors.As(err, &rateErr) {
+		code := strings.TrimSpace(rateErr.UpstreamCode)
+		if code == "" {
+			code = "UPSTREAM_RATE_LIMITED"
+		}
+		return code, rateErr.Error()
+	}
+	var aiErr *AIError
+	if errors.As(err, &aiErr) {
+		code := strings.TrimSpace(aiErr.Code)
+		if code == "" {
+			code = "AI_SERVICE_ERROR"
+		}
+		msg := strings.TrimSpace(aiErr.Message)
+		if msg == "" {
+			msg = aiErr.Error()
+		}
+		return code, msg
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(aiCtx.Err(), context.DeadlineExceeded) {
+		return "UPSTREAM_TIMEOUT", "AI problem generation timed out."
+	}
+	return "AI_SERVICE_ERROR", err.Error()
 }
 
 // CreateSubmission canonicalizes source code on the server, computes SHA-256,
