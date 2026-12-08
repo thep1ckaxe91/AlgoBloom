@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -106,6 +108,7 @@ type ApplyVerifyResultParams struct {
 type ApplyJudgeResultParams struct {
 	JobID          string
 	SubmissionID   string
+	ProblemID      string
 	Status         string
 	Score          int
 	MaxTimeMS      int
@@ -428,17 +431,30 @@ func (s *Store) ApplyVerifyResult(ctx context.Context, params ApplyVerifyResultP
 		return fmt.Errorf("begin apply verify result tx: %w", err)
 	}
 
-	var currentStatus string
-	err = tx.QueryRow(ctx, `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`, params.JobID).Scan(&currentStatus)
+	var (
+		jobType       string
+		currentStatus string
+		resourceType  *string
+		resourceID    *string
+	)
+	err = tx.QueryRow(ctx, `SELECT type, status, resource_type, resource_id::text FROM jobs WHERE id = $1 FOR UPDATE`, params.JobID).
+		Scan(&jobType, &currentStatus, &resourceType, &resourceID)
 	if err != nil {
 		_ = tx.Rollback(ctx)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUIDErr(err) {
 			return nil
 		}
 		return fmt.Errorf("lock verify job %s: %w", params.JobID, err)
 	}
 	if currentStatus == "COMPLETED" || currentStatus == "FAILED" {
 		_ = tx.Rollback(ctx)
+		return nil
+	}
+	if jobType != "PROBLEM_GENERATE" || resourceType == nil || *resourceType != "PROBLEM" ||
+		resourceID == nil || !strings.EqualFold(*resourceID, params.ProblemID) {
+		_ = tx.Rollback(ctx)
+		log.Printf("[repo] ignoring mismatched verify_result job=%s type=%s resource_type=%v resource_id=%v msg_problem=%s",
+			params.JobID, jobType, derefStr(resourceType), derefStr(resourceID), params.ProblemID)
 		return nil
 	}
 
@@ -457,9 +473,18 @@ func (s *Store) ApplyVerifyResult(ctx context.Context, params ApplyVerifyResultP
 		    updated_at = NOW()
 		WHERE id = $1
 	`
-	if _, err := tx.Exec(ctx, updateProblemSQL, params.ProblemID, problemStatus, params.StoragePath); err != nil {
+	tag, err := tx.Exec(ctx, updateProblemSQL, params.ProblemID, problemStatus, params.StoragePath)
+	if err != nil {
 		_ = tx.Rollback(ctx)
+		if isInvalidUUIDErr(err) {
+			return nil
+		}
 		return fmt.Errorf("update problem from verify_results: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		_ = tx.Rollback(ctx)
+		log.Printf("[repo] ignoring verify_result for missing problem job=%s problem=%s", params.JobID, params.ProblemID)
+		return nil
 	}
 
 	var resultJSON *string
@@ -501,17 +526,30 @@ func (s *Store) ApplyJudgeResult(ctx context.Context, params ApplyJudgeResultPar
 		return fmt.Errorf("begin apply judge result tx: %w", err)
 	}
 
-	var currentStatus string
-	err = tx.QueryRow(ctx, `SELECT status FROM jobs WHERE id = $1 FOR UPDATE`, params.JobID).Scan(&currentStatus)
+	var (
+		jobType       string
+		currentStatus string
+		resourceType  *string
+		resourceID    *string
+	)
+	err = tx.QueryRow(ctx, `SELECT type, status, resource_type, resource_id::text FROM jobs WHERE id = $1 FOR UPDATE`, params.JobID).
+		Scan(&jobType, &currentStatus, &resourceType, &resourceID)
 	if err != nil {
 		_ = tx.Rollback(ctx)
-		if errors.Is(err, pgx.ErrNoRows) {
+		if errors.Is(err, pgx.ErrNoRows) || isInvalidUUIDErr(err) {
 			return nil
 		}
 		return fmt.Errorf("lock judge job %s: %w", params.JobID, err)
 	}
 	if currentStatus == "COMPLETED" || currentStatus == "FAILED" {
 		_ = tx.Rollback(ctx)
+		return nil
+	}
+	if jobType != "SUBMISSION_JUDGE" || resourceType == nil || *resourceType != "SUBMISSION" ||
+		resourceID == nil || !strings.EqualFold(*resourceID, params.SubmissionID) || strings.TrimSpace(params.ProblemID) == "" {
+		_ = tx.Rollback(ctx)
+		log.Printf("[repo] ignoring mismatched judge_result job=%s type=%s resource_type=%v resource_id=%v msg_sub=%s msg_prob=%s",
+			params.JobID, jobType, derefStr(resourceType), derefStr(resourceID), params.SubmissionID, params.ProblemID)
 		return nil
 	}
 
@@ -527,22 +565,32 @@ func (s *Store) ApplyJudgeResult(ctx context.Context, params ApplyJudgeResultPar
 
 	const updateSubSQL = `
 		UPDATE submissions
-		SET status = $2,
-		    score = $3,
-		    max_time_ms = $4,
-		    max_memory_kb = $5,
-		    subtask_timings = $6::jsonb,
-		    compiler_output = $7,
+		SET status = $3,
+		    score = $4,
+		    max_time_ms = $5,
+		    max_memory_kb = $6,
+		    subtask_timings = $7::jsonb,
+		    compiler_output = $8,
 		    version = version + 1,
-		    judged_at = $8
-		WHERE id = $1
+		    judged_at = $9
+		WHERE id = $1 AND problem_id = $2
 	`
-	if _, err := tx.Exec(ctx, updateSubSQL,
-		params.SubmissionID, params.Status, params.Score, params.MaxTimeMS, params.MaxMemoryKB,
+	tag, err := tx.Exec(ctx, updateSubSQL,
+		params.SubmissionID, params.ProblemID, params.Status, params.Score, params.MaxTimeMS, params.MaxMemoryKB,
 		string(timingsJSON), params.CompilerOutput, params.CompletedAt,
-	); err != nil {
+	)
+	if err != nil {
 		_ = tx.Rollback(ctx)
+		if isInvalidUUIDErr(err) {
+			return nil
+		}
 		return fmt.Errorf("update submission from judge_results: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		_ = tx.Rollback(ctx)
+		log.Printf("[repo] ignoring judge_result with mismatched submission/problem job=%s sub=%s problem=%s",
+			params.JobID, params.SubmissionID, params.ProblemID)
+		return nil
 	}
 
 	var resultJSON *string
@@ -673,7 +721,17 @@ func (s *Store) InsertAICache(ctx context.Context, entry AICacheEntry) error {
 			bottleneck_summary, socratic_hint, guiding_questions, model_version
 		)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9)
-		ON CONFLICT (problem_id, source_code_sha256) DO NOTHING
+		ON CONFLICT (problem_id, source_code_sha256) DO UPDATE
+		SET language            = EXCLUDED.language,
+		    detected_complexity = EXCLUDED.detected_complexity,
+		    target_complexity   = EXCLUDED.target_complexity,
+		    bottleneck_summary  = EXCLUDED.bottleneck_summary,
+		    socratic_hint       = EXCLUDED.socratic_hint,
+		    guiding_questions   = EXCLUDED.guiding_questions,
+		    model_version       = EXCLUDED.model_version,
+		    created_at          = NOW()
+		WHERE LOWER(ai_cache.model_version) LIKE 'mock-%'
+		  AND LOWER(EXCLUDED.model_version) NOT LIKE 'mock-%'
 	`
 	if _, err := s.pool.Exec(ctx, query,
 		entry.ProblemID, entry.SourceCodeSHA256, entry.Language,
@@ -683,6 +741,18 @@ func (s *Store) InsertAICache(ctx context.Context, entry AICacheEntry) error {
 		return fmt.Errorf("insert ai_cache: %w", err)
 	}
 	return nil
+}
+
+func isInvalidUUIDErr(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "22P02"
+}
+
+func derefStr(v *string) string {
+	if v == nil {
+		return "<nil>"
+	}
+	return *v
 }
 
 func nonNilSampleCases(cases []SampleCase) []SampleCase {
