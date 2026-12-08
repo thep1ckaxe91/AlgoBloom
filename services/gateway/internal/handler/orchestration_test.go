@@ -358,6 +358,7 @@ func (m *memoryOrchStore) InsertAICache(_ context.Context, entry repo.AICacheEnt
 type orchTestEnv struct {
 	*queryTestEnv
 	mr             *miniredis.Miniredis
+	aiServer       *httptest.Server
 	store          *memoryOrchStore
 	redisClient    *goredis.Client
 	orch           *service.Orchestrator
@@ -556,6 +557,7 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 		}
 	}))
 	t.Cleanup(aiServer.Close)
+	env.aiServer = aiServer
 
 	aiClient := service.NewHTTPAIClient(aiServer.URL, "test-internal-key", 5*time.Second, 5*time.Second)
 	orch := service.NewOrchestrator(orchStore).
@@ -1314,5 +1316,150 @@ func TestHardening_RelationalValidation_CompilerOutput_AIPayloadGuards_AndCacheM
 		if res3.Cached || env.aiAnalyzeCnt.Load() != 2 {
 			t.Fatalf("expected AI_CACHE_BYPASS to skip cache, got res=%+v cnt=%d", res3, env.aiAnalyzeCnt.Load())
 		}
+	})
+}
+
+func TestErrorSanitization_NoPublicOrJobInfrastructureLeakage(t *testing.T) {
+	t.Run("HTTP 429 from non-envelope 503/429 does not leak raw upstream body", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+
+		subID := uuid.NewString()
+		env.store.submissions[subID] = &repo.SubmissionDetail{
+			SubmissionSummary: repo.SubmissionSummary{
+				ID: subID, ProblemID: env.problem1ID, StudentID: env.studentID,
+				Language: "cpp20", Status: "TLE", Score: 50, CreatedAt: time.Now().UTC(),
+			},
+			SourceCode: "int main(){return 0;}",
+			SubtaskTimings: []repo.SubtaskTiming{
+				{Tier: 1, MaxN: 100, Status: "AC", TimeMS: 2, MemoryKB: 1024, PassedCases: 3, TotalCases: 3},
+			},
+			Version: 1,
+		}
+
+		for _, upstreamStatus := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+			env.setCustomAIResponse(upstreamStatus, "14", "<html>nginx upstream http://ai-service:8001/internal/ai/analyze-complexity raw-upstream-secret</html>")
+			rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+subID+"/analyze", nil, map[string]string{
+				"Authorization": "Bearer " + env.studentJWT,
+				"X-Request-ID":  "req-no-leak-429",
+			})
+			assertErrorEnvelope(t, rec, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
+			if rec.Header().Get("Retry-After") != "14" {
+				t.Fatalf("status %d: expected Retry-After=14, got %q", upstreamStatus, rec.Header().Get("Retry-After"))
+			}
+			if rec.Header().Get("X-Request-ID") != "req-no-leak-429" {
+				t.Fatalf("status %d: expected X-Request-ID=req-no-leak-429, got %q", upstreamStatus, rec.Header().Get("X-Request-ID"))
+			}
+			raw := rec.Body.String()
+			for _, forbidden := range []string{"<html>", "nginx", "http://", "ai-service:8001", "/internal/ai/", "raw-upstream-secret"} {
+				if strings.Contains(raw, forbidden) {
+					t.Fatalf("status %d: public 429 body leaked %q: %s", upstreamStatus, forbidden, raw)
+				}
+			}
+		}
+	})
+
+	t.Run("GET /jobs/{id} does not leak AI connection or Redis XADD errors", func(t *testing.T) {
+		assertNoInfraLeak := func(t *testing.T, msg string) {
+			t.Helper()
+			lower := strings.ToLower(msg)
+			for _, forbidden := range []string{
+				"127.0.0.1", "http://", "dial tcp", "connection refused",
+				"/internal/ai/", "xadd", "verify_jobs", "judge_jobs", "ai-service",
+			} {
+				if strings.Contains(lower, forbidden) {
+					t.Fatalf("job error_message leaked internal detail %q: %q", forbidden, msg)
+				}
+			}
+		}
+
+		// 1) AI connection refused during background problem generation.
+		env1 := newOrchTestEnv(t, 0)
+		env1.aiServer.Close()
+
+		genRec := doJSONRequest(t, env1.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env1.teacherJWT})
+		if genRec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d: %s", genRec.Code, genRec.Body.String())
+		}
+		var genAcc service.AcceptedJobResult
+		_ = json.Unmarshal(genRec.Body.Bytes(), &genAcc)
+		env1.orch.WaitBackgroundJobs()
+
+		jobRec1 := doJSONRequest(t, env1.router, http.MethodGet, "/api/v1/jobs/"+genAcc.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env1.teacherJWT,
+		})
+		var job1 struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(jobRec1.Body.Bytes(), &job1)
+		if job1.Status != "FAILED" || job1.ErrorCode == nil || *job1.ErrorCode != "UPSTREAM_UNAVAILABLE" || job1.ErrorMessage == nil || *job1.ErrorMessage == "" {
+			t.Fatalf("expected FAILED UPSTREAM_UNAVAILABLE with public message, got %+v", job1)
+		}
+		assertNoInfraLeak(t, *job1.ErrorMessage)
+
+		// 2) Redis XADD verify_jobs failure during background problem generation.
+		env2 := newOrchTestEnv(t, 0)
+		started := make(chan struct{}, 1)
+		release := make(chan struct{})
+		env2.setAIGate(started, release)
+
+		genRec2 := doJSONRequest(t, env2.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env2.teacherJWT})
+		var genAcc2 service.AcceptedJobResult
+		_ = json.Unmarshal(genRec2.Body.Bytes(), &genAcc2)
+		<-started
+		env2.mr.Close()
+		close(release)
+		env2.orch.WaitBackgroundJobs()
+
+		jobRec2 := doJSONRequest(t, env2.router, http.MethodGet, "/api/v1/jobs/"+genAcc2.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env2.teacherJWT,
+		})
+		var job2 struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(jobRec2.Body.Bytes(), &job2)
+		if job2.Status != "FAILED" || job2.ErrorCode == nil || *job2.ErrorCode != "BROKER_ENQUEUE_FAILED" || job2.ErrorMessage == nil || *job2.ErrorMessage == "" {
+			t.Fatalf("expected FAILED BROKER_ENQUEUE_FAILED with public message, got %+v", job2)
+		}
+		assertNoInfraLeak(t, *job2.ErrorMessage)
+
+		// 3) Redis XADD judge_jobs failure on POST /api/v1/submissions.
+		subRec := doJSONRequest(t, env2.router, http.MethodPost, "/api/v1/submissions", map[string]any{
+			"problem_id": env2.problem1ID, "language": "cpp20", "source_code": "int main(){return 0;}",
+		}, map[string]string{"Authorization": "Bearer " + env2.studentJWT})
+		assertErrorEnvelope(t, subRec, http.StatusInternalServerError, handler.ErrCodeInternalError)
+
+		var subJobID string
+		for id, j := range env2.store.jobs {
+			if j.Type == "SUBMISSION_JUDGE" {
+				subJobID = id
+				break
+			}
+		}
+		if subJobID == "" {
+			t.Fatal("expected SUBMISSION_JUDGE job created before XADD failure")
+		}
+		jobRec3 := doJSONRequest(t, env2.router, http.MethodGet, "/api/v1/jobs/"+subJobID, nil, map[string]string{
+			"Authorization": "Bearer " + env2.studentJWT,
+		})
+		var job3 struct {
+			Status       string  `json:"status"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(jobRec3.Body.Bytes(), &job3)
+		if job3.Status != "FAILED" || job3.ErrorCode == nil || *job3.ErrorCode != "BROKER_ENQUEUE_FAILED" || job3.ErrorMessage == nil || *job3.ErrorMessage == "" {
+			t.Fatalf("expected FAILED BROKER_ENQUEUE_FAILED on submission job, got %+v", job3)
+		}
+		assertNoInfraLeak(t, *job3.ErrorMessage)
 	})
 }

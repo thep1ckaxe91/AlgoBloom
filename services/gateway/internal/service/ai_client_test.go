@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -142,5 +143,88 @@ func TestHTTPAIClient_ErrorEnvelopeAnd503Mapping(t *testing.T) {
 				t.Fatalf("expected code %q, got %q (err=%v)", tc.wantCode, aiErr.Code, aiErr)
 			}
 		})
+	}
+}
+
+func TestHTTPAIClient_SanitizesRawUpstreamAndTransportErrors(t *testing.T) {
+	// 1) Non-JSON 503/429 raw body must NOT leak into RateLimitError.Message.
+	for _, status := range []int{http.StatusServiceUnavailable, http.StatusTooManyRequests} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Retry-After", "14")
+			w.WriteHeader(status)
+			_, _ = w.Write([]byte("<html>nginx 503 http://ai-service:8001/internal/ai/analyze-complexity secret-upstream-trace</html>"))
+		}))
+		client := service.NewHTTPAIClient(srv.URL, "secret", time.Second, time.Second)
+		_, err := client.AnalyzeComplexity(context.Background(), service.AIAnalyzeComplexityRequest{ProblemTitle: "P"})
+		srv.Close()
+
+		var rateErr *service.RateLimitError
+		if !errors.As(err, &rateErr) {
+			t.Fatalf("status %d: expected *RateLimitError, got %T: %v", status, err, err)
+		}
+		for _, forbidden := range []string{"<html>", "nginx", "http://", "/internal/ai/", "secret-upstream-trace"} {
+			if strings.Contains(rateErr.Error(), forbidden) {
+				t.Fatalf("status %d: RateLimitError.Error() leaked %q: %q", status, forbidden, rateErr.Error())
+			}
+		}
+		if rateErr.RetryAfterSeconds != 14 || rateErr.Err == nil {
+			t.Fatalf("expected RetryAfterSeconds=14 and internal Err preserved, got %+v", rateErr)
+		}
+	}
+
+	// 2) Non-JSON 502/500 raw body must NOT leak into AIError.Message.
+	srv502 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+		_, _ = w.Write([]byte("proxy trace: http://10.0.0.5:8001/internal/ai/generate-problem raw-stack"))
+	}))
+	client502 := service.NewHTTPAIClient(srv502.URL, "secret", time.Second, time.Second)
+	_, err502 := client502.GenerateProblem(context.Background(), service.AIGenerateProblemRequest{Tags: []string{"dp"}, Difficulty: 1600})
+	srv502.Close()
+
+	var aiErr502 *service.AIError
+	if !errors.As(err502, &aiErr502) || aiErr502.Code != "INVALID_MODEL_OUTPUT" {
+		t.Fatalf("expected AIError INVALID_MODEL_OUTPUT, got %v", err502)
+	}
+	for _, forbidden := range []string{"proxy trace", "10.0.0.5", "http://", "/internal/ai/", "raw-stack"} {
+		if strings.Contains(aiErr502.Message, forbidden) {
+			t.Fatalf("AIError.Message leaked %q: %q", forbidden, aiErr502.Message)
+		}
+	}
+
+	// 3) Transport connection refused must NOT expose host:port or dial tcp error in AIError.Message.
+	closedSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	closedURL := closedSrv.URL
+	closedSrv.Close()
+
+	clientDown := service.NewHTTPAIClient(closedURL, "secret", time.Second, time.Second)
+	_, errDown := clientDown.GenerateProblem(context.Background(), service.AIGenerateProblemRequest{Tags: []string{"dp"}, Difficulty: 1600})
+	var aiErrDown *service.AIError
+	if !errors.As(errDown, &aiErrDown) || aiErrDown.Code != "UPSTREAM_UNAVAILABLE" {
+		t.Fatalf("expected AIError UPSTREAM_UNAVAILABLE, got %v", errDown)
+	}
+	for _, forbidden := range []string{"127.0.0.1", "http://", "dial tcp", "connection refused", "/internal/ai/"} {
+		if strings.Contains(aiErrDown.Message, forbidden) {
+			t.Fatalf("AIError.Message leaked transport detail %q: %q", forbidden, aiErrDown.Message)
+		}
+	}
+	if aiErrDown.Err == nil {
+		t.Fatal("expected internal Err preserved on transport error for server logs")
+	}
+
+	// 4) Valid JSON envelope UNSATISFIABLE_REQUEST preserves sanitized concise domain message (<=256 runes).
+	longReason := strings.Repeat("constraint conflict ", 25)
+	srv422 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		_, _ = w.Write([]byte(`{"error":{"code":"UNSATISFIABLE_REQUEST","message":"` + longReason + `","details":[],"request_id":"r","retryable":false}}`))
+	}))
+	defer srv422.Close()
+	client422 := service.NewHTTPAIClient(srv422.URL, "secret", time.Second, time.Second)
+	_, err422 := client422.GenerateProblem(context.Background(), service.AIGenerateProblemRequest{Tags: []string{"dp"}, Difficulty: 1600})
+	var aiErr422 *service.AIError
+	if !errors.As(err422, &aiErr422) || aiErr422.Code != "UNSATISFIABLE_REQUEST" {
+		t.Fatalf("expected AIError UNSATISFIABLE_REQUEST, got %v", err422)
+	}
+	if len([]rune(aiErr422.Message)) > 256 || !strings.HasPrefix(aiErr422.Message, "constraint conflict") {
+		t.Fatalf("expected sanitized concise UNSATISFIABLE_REQUEST message <= 256 runes, got len=%d msg=%q", len([]rune(aiErr422.Message)), aiErr422.Message)
 	}
 }
