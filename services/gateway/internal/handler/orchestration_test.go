@@ -71,12 +71,44 @@ func (m *memoryOrchStore) ResolveTagsBySlugs(_ context.Context, slugs []string) 
 	return out, nil
 }
 
-func (m *memoryOrchStore) CreateGeneratedProblemAndJob(_ context.Context, params repo.CreateGeneratedProblemParams) (string, string, error) {
+func (m *memoryOrchStore) CreatePendingProblemGenerateJob(_ context.Context, requestedBy string, _ map[string]any) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	problemID := uuid.NewString()
 	jobID := uuid.NewString()
+	now := time.Now().UTC()
+	resType := "PROBLEM"
+	m.jobs[jobID] = &repo.Job{
+		ID: jobID, Type: "PROBLEM_GENERATE", Status: "PENDING", RequestedBy: requestedBy,
+		ResourceType: &resType, ResourceID: nil, CreatedAt: now, UpdatedAt: now,
+	}
+	return jobID, nil
+}
+
+func (m *memoryOrchStore) MarkJobRunning(_ context.Context, jobID string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	if j, ok := m.jobs[jobID]; ok && j.Status == "PENDING" {
+		j.Status = "RUNNING"
+		j.UpdatedAt = time.Now().UTC()
+	}
+	return nil
+}
+
+func (m *memoryOrchStore) CreateGeneratedProblemForJob(_ context.Context, jobID string, params repo.CreateGeneratedProblemParams) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	j, ok := m.jobs[jobID]
+	if !ok {
+		return "", repo.ErrNotFound
+	}
+	if j.Status == "COMPLETED" || j.Status == "FAILED" {
+		return "", context.Canceled
+	}
+
+	problemID := uuid.NewString()
 	now := time.Now().UTC()
 
 	var resolvedTags []repo.Tag
@@ -108,11 +140,10 @@ func (m *memoryOrchStore) CreateGeneratedProblemAndJob(_ context.Context, params
 	}
 	resType := "PROBLEM"
 	resID := problemID
-	m.jobs[jobID] = &repo.Job{
-		ID: jobID, Type: "PROBLEM_GENERATE", Status: "PENDING", RequestedBy: params.CreatedBy,
-		ResourceType: &resType, ResourceID: &resID, CreatedAt: now, UpdatedAt: now,
-	}
-	return problemID, jobID, nil
+	j.ResourceType = &resType
+	j.ResourceID = &resID
+	j.UpdatedAt = now
+	return problemID, nil
 }
 
 func (m *memoryOrchStore) GetProblemForJudging(_ context.Context, problemID string) (*repo.ProblemForJudging, error) {
@@ -169,13 +200,36 @@ func (m *memoryOrchStore) MarkJobFailed(_ context.Context, jobID, errorCode, err
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	if j, ok := m.jobs[jobID]; ok {
+	if j, ok := m.jobs[jobID]; ok && j.Status != "COMPLETED" && j.Status != "FAILED" {
 		now := time.Now().UTC()
 		j.Status = "FAILED"
 		j.ErrorCode = &errorCode
 		j.ErrorMessage = &errorMessage
 		j.UpdatedAt = now
 		j.CompletedAt = &now
+	}
+	return nil
+}
+
+func (m *memoryOrchStore) MarkProblemAndJobFailed(_ context.Context, jobID, problemID, errorCode, errorMessage string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	now := time.Now().UTC()
+	if j, ok := m.jobs[jobID]; ok && j.Status != "COMPLETED" && j.Status != "FAILED" {
+		j.Status = "FAILED"
+		j.ErrorCode = &errorCode
+		j.ErrorMessage = &errorMessage
+		j.UpdatedAt = now
+		j.CompletedAt = &now
+	}
+	if p, ok := m.problems[problemID]; ok && p.Status == "VERIFYING" {
+		p.Status = "FAILED"
+		p.Version++
+		p.UpdatedAt = now
+	}
+	if ip, ok := m.internalProbs[problemID]; ok && ip.Status == "VERIFYING" {
+		ip.Status = "FAILED"
 	}
 	return nil
 }
@@ -282,14 +336,59 @@ func (m *memoryOrchStore) InsertAICache(_ context.Context, entry repo.AICacheEnt
 
 type orchTestEnv struct {
 	*queryTestEnv
-	store          *memoryOrchStore
-	redisClient    *goredis.Client
-	orch           *service.Orchestrator
-	aiGenerateCnt  atomic.Int32
-	aiAnalyzeCnt   atomic.Int32
-	aiDelay        time.Duration
-	aiReturn429    atomic.Bool
+	mr            *miniredis.Miniredis
+	store         *memoryOrchStore
+	redisClient   *goredis.Client
+	orch          *service.Orchestrator
+	aiGenerateCnt atomic.Int32
+	aiAnalyzeCnt  atomic.Int32
+	aiDelay       time.Duration
+	aiReturn429   atomic.Bool
+	aiCustomMu    sync.Mutex
+	aiCustomResp  *aiCustomHTTPResp
+	aiGateStarted chan struct{}
+	aiGateRelease chan struct{}
 	lastInternalAK atomic.Value
+	lastRequestID  atomic.Value
+}
+
+type aiCustomHTTPResp struct {
+	statusCode int
+	retryAfter string
+	body       string
+}
+
+func (e *orchTestEnv) setCustomAIResponse(statusCode int, retryAfter, body string) {
+	e.aiCustomMu.Lock()
+	defer e.aiCustomMu.Unlock()
+	if statusCode == 0 {
+		e.aiCustomResp = nil
+		return
+	}
+	e.aiCustomResp = &aiCustomHTTPResp{
+		statusCode: statusCode,
+		retryAfter: retryAfter,
+		body:       body,
+	}
+}
+
+func (e *orchTestEnv) getCustomAIResponse() *aiCustomHTTPResp {
+	e.aiCustomMu.Lock()
+	defer e.aiCustomMu.Unlock()
+	return e.aiCustomResp
+}
+
+func (e *orchTestEnv) setAIGate(started, release chan struct{}) {
+	e.aiCustomMu.Lock()
+	defer e.aiCustomMu.Unlock()
+	e.aiGateStarted = started
+	e.aiGateRelease = release
+}
+
+func (e *orchTestEnv) getAIGate() (chan struct{}, chan struct{}) {
+	e.aiCustomMu.Lock()
+	defer e.aiCustomMu.Unlock()
+	return e.aiGateStarted, e.aiGateRelease
 }
 
 func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
@@ -343,6 +442,7 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 
 	env := &orchTestEnv{
 		queryTestEnv: qEnv,
+		mr:           mr,
 		store:        orchStore,
 		redisClient:  redisClient,
 		aiDelay:      aiDelay,
@@ -350,8 +450,29 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 
 	aiServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		env.lastInternalAK.Store(r.Header.Get("X-Internal-API-Key"))
+		env.lastRequestID.Store(r.Header.Get("X-Request-ID"))
 		if r.Header.Get("X-Internal-API-Key") != "test-internal-key" {
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if started, release := env.getAIGate(); started != nil && release != nil {
+			select {
+			case started <- struct{}{}:
+			default:
+			}
+			select {
+			case <-release:
+			case <-r.Context().Done():
+				return
+			}
+		}
+		if custom := env.getCustomAIResponse(); custom != nil {
+			if custom.retryAfter != "" {
+				w.Header().Set("Retry-After", custom.retryAfter)
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(custom.statusCode)
+			_, _ = w.Write([]byte(custom.body))
 			return
 		}
 		if env.aiReturn429.Load() {
@@ -360,7 +481,11 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 			return
 		}
 		if env.aiDelay > 0 {
-			time.Sleep(env.aiDelay)
+			select {
+			case <-time.After(env.aiDelay):
+			case <-r.Context().Done():
+				return
+			}
 		}
 
 		switch r.URL.Path {
@@ -401,9 +526,16 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 	}))
 	t.Cleanup(aiServer.Close)
 
-	aiClient := service.NewHTTPAIClient(aiServer.URL, "test-internal-key", 5*time.Second)
-	orch := service.NewOrchestrator(orchStore).WithOrchestration(orchStore, broker, aiClient)
+	aiClient := service.NewHTTPAIClient(aiServer.URL, "test-internal-key", 5*time.Second, 5*time.Second)
+	orch := service.NewOrchestrator(orchStore).
+		WithOrchestration(orchStore, broker, aiClient).
+		WithAITimeouts(5*time.Second, 5*time.Second)
 	orch.SetClock(func() time.Time { return now })
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		_ = orch.Shutdown(ctx)
+	})
 	env.orch = orch
 
 	h := handler.NewAPIHandler(newMemoryUserRepo(), tokens, auth.NewRedisRefreshStore(redisClient), orch)
@@ -431,35 +563,70 @@ func TestGenerateProblemAndVerifyResultConsumer(t *testing.T) {
 	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
 	assertErrorEnvelope(t, badRec, http.StatusUnprocessableEntity, handler.ErrCodeValidationError)
 
-	// Rate limit 429 propagation from AI Service.
-	env.aiReturn429.Store(true)
-	rateRec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
-		"tags":       []string{"dp"},
-		"difficulty": 1600,
-	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
-	assertErrorEnvelope(t, rateRec, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
-	env.aiReturn429.Store(false)
+	// Gate AI response to prove 202 returns immediately while background AI generation is RUNNING.
+	started := make(chan struct{}, 1)
+	release := make(chan struct{})
+	env.setAIGate(started, release)
 
-	// Happy path TEACHER -> 202 Accepted + XADD verify_jobs + X-Internal-API-Key verified.
 	rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
 		"tags":            []string{"dp", "binary-search"},
 		"difficulty":      1600,
 		"time_limit_ms":   2000,
 		"memory_limit_mb": 256,
-	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+	}, map[string]string{
+		"Authorization": "Bearer " + env.teacherJWT,
+		"X-Request-ID":  "req-gen-trace-1",
+	})
 	if rec.Code != http.StatusAccepted {
+		close(release)
 		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
-	}
-	if env.lastInternalAK.Load() != "test-internal-key" {
-		t.Fatalf("expected X-Internal-API-Key header, got %v", env.lastInternalAK.Load())
 	}
 
 	var accepted service.AcceptedJobResult
 	if err := json.Unmarshal(rec.Body.Bytes(), &accepted); err != nil {
+		close(release)
 		t.Fatalf("unmarshal 202: %v", err)
 	}
-	if accepted.Type != "PROBLEM_GENERATE" || accepted.Status != "PENDING" {
+	if accepted.Type != "PROBLEM_GENERATE" || accepted.Status != "PENDING" || accepted.PollURL != "/api/v1/jobs/"+accepted.JobID {
+		close(release)
 		t.Fatalf("unexpected accepted payload: %+v", accepted)
+	}
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		close(release)
+		t.Fatal("timed out waiting for background AI generate call to start")
+	}
+
+	// While AI is still running, job exists with status RUNNING and resource_id == nil.
+	runningRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+accepted.JobID, nil, map[string]string{
+		"Authorization": "Bearer " + env.teacherJWT,
+	})
+	if runningRec.Code != http.StatusOK {
+		close(release)
+		t.Fatalf("expected 200 on running job poll, got %d", runningRec.Code)
+	}
+	var runningJob struct {
+		Status     string  `json:"status"`
+		ResourceID *string `json:"resource_id"`
+	}
+	_ = json.Unmarshal(runningRec.Body.Bytes(), &runningJob)
+	if runningJob.Status != "RUNNING" || runningJob.ResourceID != nil {
+		close(release)
+		t.Fatalf("expected RUNNING job with nil resource_id while AI is in-flight, got %+v", runningJob)
+	}
+
+	// Release AI and wait for background persistence + XADD verify_jobs.
+	close(release)
+	env.orch.WaitBackgroundJobs()
+	env.setAIGate(nil, nil)
+
+	if env.lastInternalAK.Load() != "test-internal-key" {
+		t.Fatalf("expected X-Internal-API-Key header, got %v", env.lastInternalAK.Load())
+	}
+	if env.lastRequestID.Load() != "req-gen-trace-1" {
+		t.Fatalf("expected X-Request-ID propagated to AI service, got %v", env.lastRequestID.Load())
 	}
 
 	// Confirm verify_jobs Redis stream entry.
@@ -510,6 +677,172 @@ func TestGenerateProblemAndVerifyResultConsumer(t *testing.T) {
 		}),
 		http.StatusForbidden, handler.ErrCodeForbidden,
 	)
+}
+
+func TestGenerateProblemBackgroundFailuresAndConcurrency(t *testing.T) {
+	t.Run("UNSATISFIABLE_REQUEST marks job FAILED", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		env.setCustomAIResponse(http.StatusUnprocessableEntity, "", `{"error":{"code":"UNSATISFIABLE_REQUEST","message":"Cannot fit constraints","details":[],"request_id":"ai-1","retryable":false}}`)
+
+		rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+		}
+		var accepted service.AcceptedJobResult
+		_ = json.Unmarshal(rec.Body.Bytes(), &accepted)
+
+		env.orch.WaitBackgroundJobs()
+
+		jobRec := doJSONRequest(t, env.router, http.MethodGet, "/api/v1/jobs/"+accepted.JobID, nil, map[string]string{
+			"Authorization": "Bearer " + env.teacherJWT,
+		})
+		var jobBody struct {
+			Status       string  `json:"status"`
+			ResourceID   *string `json:"resource_id"`
+			ErrorCode    *string `json:"error_code"`
+			ErrorMessage *string `json:"error_message"`
+		}
+		_ = json.Unmarshal(jobRec.Body.Bytes(), &jobBody)
+		if jobBody.Status != "FAILED" || jobBody.ResourceID != nil || jobBody.ErrorCode == nil || *jobBody.ErrorCode != "UNSATISFIABLE_REQUEST" {
+			t.Fatalf("unexpected job failure state: %+v", jobBody)
+		}
+		entries, _ := env.redisClient.XRange(context.Background(), gwredis.StreamVerifyJobs, "-", "+").Result()
+		if len(entries) != 0 {
+			t.Fatalf("expected 0 verify_jobs entries on AI failure, got %d", len(entries))
+		}
+	})
+
+	t.Run("UPSTREAM_TIMEOUT and 503 UPSTREAM_RATE_LIMITED mark job FAILED", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		env.setCustomAIResponse(http.StatusGatewayTimeout, "", `{"error":{"code":"UPSTREAM_TIMEOUT","message":"Deadline exceeded","details":[],"request_id":"ai-2","retryable":true}}`)
+
+		rec1 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec1.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d", rec1.Code)
+		}
+		var acc1 service.AcceptedJobResult
+		_ = json.Unmarshal(rec1.Body.Bytes(), &acc1)
+		env.orch.WaitBackgroundJobs()
+
+		job1, _ := env.store.GetJobByID(context.Background(), acc1.JobID)
+		if job1.Status != "FAILED" || job1.ErrorCode == nil || *job1.ErrorCode != "UPSTREAM_TIMEOUT" {
+			t.Fatalf("expected UPSTREAM_TIMEOUT job failure, got %+v", job1)
+		}
+
+		env.setCustomAIResponse(http.StatusServiceUnavailable, "12", `{"error":{"code":"UPSTREAM_RATE_LIMITED","message":"Provider 429 persisted","details":[],"request_id":"ai-3","retryable":true}}`)
+		rec2 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec2.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d", rec2.Code)
+		}
+		var acc2 service.AcceptedJobResult
+		_ = json.Unmarshal(rec2.Body.Bytes(), &acc2)
+		env.orch.WaitBackgroundJobs()
+
+		job2, _ := env.store.GetJobByID(context.Background(), acc2.JobID)
+		if job2.Status != "FAILED" || job2.ErrorCode == nil || *job2.ErrorCode != "UPSTREAM_RATE_LIMITED" {
+			t.Fatalf("expected UPSTREAM_RATE_LIMITED job failure, got %+v", job2)
+		}
+	})
+
+	t.Run("Semaphore saturation returns 429 RATE_LIMITED", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		env.orch.WithMaxConcurrentGenerations(1)
+
+		started := make(chan struct{}, 1)
+		release := make(chan struct{})
+		env.setAIGate(started, release)
+
+		rec1 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec1.Code != http.StatusAccepted {
+			close(release)
+			t.Fatalf("expected first request 202, got %d", rec1.Code)
+		}
+		<-started
+
+		rec2 := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		assertErrorEnvelope(t, rec2, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
+
+		close(release)
+		env.orch.WaitBackgroundJobs()
+	})
+
+	t.Run("Graceful shutdown marks in-flight job FAILED with GATEWAY_SHUTDOWN", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		started := make(chan struct{}, 1)
+		release := make(chan struct{})
+		defer close(release)
+		env.setAIGate(started, release)
+
+		rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("expected 202, got %d", rec.Code)
+		}
+		var accepted service.AcceptedJobResult
+		_ = json.Unmarshal(rec.Body.Bytes(), &accepted)
+		<-started
+
+		shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if err := env.orch.Shutdown(shutCtx); err != nil {
+			t.Fatalf("Shutdown: %v", err)
+		}
+
+		job, _ := env.store.GetJobByID(context.Background(), accepted.JobID)
+		if job.Status != "FAILED" || job.ErrorCode == nil || *job.ErrorCode != "GATEWAY_SHUTDOWN" {
+			t.Fatalf("expected GATEWAY_SHUTDOWN job failure, got %+v", job)
+		}
+	})
+
+	t.Run("Broker enqueue failure marks both job and VERIFYING problem FAILED", func(t *testing.T) {
+		env := newOrchTestEnv(t, 0)
+		started := make(chan struct{}, 1)
+		release := make(chan struct{})
+		env.setAIGate(started, release)
+
+		rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+			"tags":       []string{"dp"},
+			"difficulty": 1600,
+		}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+		if rec.Code != http.StatusAccepted {
+			close(release)
+			t.Fatalf("expected 202, got %d", rec.Code)
+		}
+		var accepted service.AcceptedJobResult
+		_ = json.Unmarshal(rec.Body.Bytes(), &accepted)
+		<-started
+
+		// Simulate Redis broker outage before XADD verify_jobs.
+		env.mr.Close()
+		close(release)
+		env.orch.WaitBackgroundJobs()
+
+		job, _ := env.store.GetJobByID(context.Background(), accepted.JobID)
+		if job.Status != "FAILED" || job.ErrorCode == nil || *job.ErrorCode != "BROKER_ENQUEUE_FAILED" || job.ResourceID == nil {
+			t.Fatalf("expected BROKER_ENQUEUE_FAILED with attached resource_id, got %+v", job)
+		}
+		prob, _ := env.store.GetProblemForJudging(context.Background(), *job.ResourceID)
+		if prob.Status != "FAILED" {
+			t.Fatalf("expected VERIFYING problem marked FAILED on XADD failure, got %s", prob.Status)
+		}
+	})
 }
 
 func TestAnalyze_CanonicalCacheHit_Singleflight_AndCEGate(t *testing.T) {
@@ -667,4 +1000,34 @@ int main( ) {
 		}),
 		http.StatusForbidden, handler.ErrCodeForbidden,
 	)
+}
+
+func TestAnalyze_503MapsTo429AndPropagatesRequestID(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+
+	subID := uuid.NewString()
+	env.store.submissions[subID] = &repo.SubmissionDetail{
+		SubmissionSummary: repo.SubmissionSummary{
+			ID: subID, ProblemID: env.problem1ID, StudentID: env.studentID,
+			Language: "cpp20", Status: "TLE", Score: 50, CreatedAt: time.Now().UTC(),
+		},
+		SourceCode: "int main(){return 0;}",
+		SubtaskTimings: []repo.SubtaskTiming{
+			{Tier: 1, MaxN: 100, Status: "AC", TimeMS: 2, MemoryKB: 1024, PassedCases: 3, TotalCases: 3},
+		},
+		Version: 1,
+	}
+
+	env.setCustomAIResponse(http.StatusServiceUnavailable, "12", `{"error":{"code":"UPSTREAM_RATE_LIMITED","message":"Provider 429 persisted after retries","details":[],"request_id":"req-analyze-trace-1","retryable":true}}`)
+	rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/submissions/"+subID+"/analyze", nil, map[string]string{
+		"Authorization": "Bearer " + env.studentJWT,
+		"X-Request-ID":  "req-analyze-trace-1",
+	})
+	assertErrorEnvelope(t, rec, http.StatusTooManyRequests, handler.ErrCodeRateLimited)
+	if rec.Header().Get("Retry-After") != "12" {
+		t.Fatalf("expected Retry-After=12 header, got %q", rec.Header().Get("Retry-After"))
+	}
+	if env.lastRequestID.Load() != "req-analyze-trace-1" {
+		t.Fatalf("expected X-Request-ID propagated through singleflight detached context, got %v", env.lastRequestID.Load())
+	}
 }
