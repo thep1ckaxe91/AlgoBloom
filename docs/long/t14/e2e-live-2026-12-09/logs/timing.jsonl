@@ -1,0 +1,8 @@
+{"t":"2026-12-08T17:00:43.716Z","step":"02-generate","phase":"generate_ui","seconds":83}
+{"t":"2026-12-08T17:03:16.919Z","step":"04-generate-open","phase":"generate_ui","seconds":83}
+{"t":"2026-12-08T17:07:03.162Z","step":"06-submit-on2","phase":"judge_on2","seconds":12}
+{"t":"2026-12-08T17:07:40.338Z","step":"06-submit-on2","phase":"judge_on2","seconds":12}
+{"t":"2026-12-08T17:08:17.332Z","step":"07-analyze","phase":"analyze_miss","seconds":11.8}
+{"t":"2026-12-08T17:08:20.022Z","step":"07-analyze","phase":"analyze_hit","seconds":1.5}
+{"t":"2026-12-08T17:09:46.884Z","step":"08-submit-ce","phase":"judge_ce","seconds":7}
+{"t":"2026-12-08T17:10:52.599Z","step":"10-submit-ac","phase":"judge_ac","seconds":7}
