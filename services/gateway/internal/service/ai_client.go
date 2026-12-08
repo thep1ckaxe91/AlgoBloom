@@ -28,8 +28,6 @@ const (
 	publicAIInvalidOutputMessage = "AI service returned an invalid response. Please retry."
 	publicAIUnsatisfiableMessage = "AI service could not generate a problem matching the requested constraints."
 	publicAIGenericErrorMessage  = "AI service failed to process the request."
-	maxPublicEnvelopeMessageLen  = 256
-	maxInternalLogBodyLen        = 512
 )
 
 // AIError represents a structured or transport error returned by services/ai-service.
@@ -66,6 +64,7 @@ type aiErrorEnvelope struct {
 	Error *struct {
 		Code      string `json:"code"`
 		Message   string `json:"message"`
+		RequestID string `json:"request_id"`
 		Retryable bool   `json:"retryable"`
 	} `json:"error"`
 }
@@ -277,14 +276,15 @@ func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, raw
 		}
 	}
 
-	var code, envMsg string
-	var retryable bool
+	code := ""
+	aiReqID := "none"
+	retryable := false
 	var env aiErrorEnvelope
-	fromEnvelope := false
 	if err := json.Unmarshal(rawBody, &env); err == nil && env.Error != nil {
-		fromEnvelope = true
-		code = strings.TrimSpace(env.Error.Code)
-		envMsg = strings.TrimSpace(env.Error.Message)
+		if sanitizedCode := sanitizeSafeLogToken(env.Error.Code); sanitizedCode != "none" {
+			code = sanitizedCode
+		}
+		aiReqID = sanitizeSafeLogToken(env.Error.RequestID)
 		retryable = env.Error.Retryable
 	}
 
@@ -293,12 +293,7 @@ func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, raw
 	}
 
 	msg := publicAIMessageForCode(code)
-	if fromEnvelope && code == "UNSATISFIABLE_REQUEST" && envMsg != "" {
-		msg = truncateRunes(strings.Join(strings.Fields(envMsg), " "), maxPublicEnvelopeMessageLen)
-	}
-
-	rawSnippet := truncateRunes(strings.TrimSpace(string(rawBody)), maxInternalLogBodyLen)
-	internalErr := fmt.Errorf("internal AI %s HTTP %d (code=%s): %s", path, statusCode, code, rawSnippet)
+	internalErr := fmt.Errorf("internal AI %s HTTP %d (code=%s ai_request_id=%s retryable=%t)", path, statusCode, code, aiReqID, retryable)
 
 	return &AIError{
 		StatusCode:        statusCode,
@@ -308,6 +303,21 @@ func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, raw
 		RetryAfterSeconds: retryAfter,
 		Err:               internalErr,
 	}
+}
+
+func sanitizeSafeLogToken(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || len(trimmed) > 128 {
+		return "none"
+	}
+	for i := 0; i < len(trimmed); i++ {
+		b := trimmed[i]
+		isAlphaNum := (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+		if !isAlphaNum && b != '.' && b != '_' && b != ':' && b != '-' {
+			return "none"
+		}
+	}
+	return trimmed
 }
 
 func publicAIMessageForCode(code string) string {
