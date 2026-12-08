@@ -7,10 +7,21 @@ import (
 	"log"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/auth"
 	gwredis "github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/redis"
 	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
+)
+
+const (
+	maxAIWeakTags            = 20
+	maxAITagSlugLen          = 64
+	maxAIProblemTitleLen     = 200
+	maxAITargetComplexityLen = 64
+	maxAISourceCodeLen       = 65536
+	maxAISubtaskTimings      = 4
+	maxAITimingStatusLen     = 16
 )
 
 // GenerateProblemInput defines validated input for POST /api/v1/problems/generate.
@@ -62,6 +73,14 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 	}
 
 	uniqueSlugs := dedupeSlugs(input.Tags)
+	for _, slug := range uniqueSlugs {
+		if utf8.RuneCountInString(slug) > maxAITagSlugLen {
+			return nil, &ValidationError{
+				Message: "One or more fields failed validation.",
+				Issues:  []ValidationIssue{{Field: "tags", Reason: fmt.Sprintf("tag slug exceeds %d characters", maxAITagSlugLen)}},
+			}
+		}
+	}
 	resolvedTags, err := o.orchStore.ResolveTagsBySlugs(ctx, uniqueSlugs)
 	if err != nil {
 		return nil, err
@@ -85,9 +104,16 @@ func (o *Orchestrator) GenerateProblem(ctx context.Context, teacherID string, in
 			}
 			return nil, err
 		}
-		weakSlugs := make([]string, 0, len(weakness.WeakTags))
+		weakSlugs := make([]string, 0, min(len(weakness.WeakTags), maxAIWeakTags))
 		for _, wt := range weakness.WeakTags {
-			weakSlugs = append(weakSlugs, wt.TagSlug)
+			slug := strings.TrimSpace(wt.TagSlug)
+			if slug == "" || utf8.RuneCountInString(slug) > maxAITagSlugLen {
+				continue
+			}
+			weakSlugs = append(weakSlugs, slug)
+			if len(weakSlugs) >= maxAIWeakTags {
+				break
+			}
 		}
 		weaknessCtx = &AIStudentWeaknessContext{
 			WeakTags:              weakSlugs,
@@ -454,6 +480,13 @@ func (o *Orchestrator) HandleJudgeResult(ctx context.Context, msg gwredis.JudgeR
 		})
 	}
 
+	var compilerOutput *string
+	if msg.Status == "CE" && msg.CompilerOutput != nil {
+		if trimmed := strings.TrimSpace(*msg.CompilerOutput); trimmed != "" {
+			compilerOutput = &trimmed
+		}
+	}
+
 	resultMap := map[string]any{
 		"submission_id": msg.SubmissionID,
 		"status":        msg.Status,
@@ -464,12 +497,13 @@ func (o *Orchestrator) HandleJudgeResult(ctx context.Context, msg gwredis.JudgeR
 	return o.orchStore.ApplyJudgeResult(ctx, repo.ApplyJudgeResultParams{
 		JobID:          msg.JobID,
 		SubmissionID:   msg.SubmissionID,
+		ProblemID:      msg.ProblemID,
 		Status:         msg.Status,
 		Score:          msg.Score,
 		MaxTimeMS:      msg.MaxTimeMS,
 		MaxMemoryKB:    msg.MaxMemoryKB,
 		SubtaskTimings: timings,
-		CompilerOutput: msg.CompilerOutput,
+		CompilerOutput: compilerOutput,
 		Result:         resultMap,
 		CompletedAt:    completedAt,
 	})
@@ -494,7 +528,7 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 		return nil, ErrForbidden
 	}
 
-	// Layer 2: CE & unjudged gate (422 VALIDATION_ERROR).
+	// Layer 2: CE, unjudged, verdict whitelist, and AI internal schema bounds gate (422 VALIDATION_ERROR).
 	switch sub.Status {
 	case "CE":
 		return nil, &ValidationError{
@@ -511,11 +545,31 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 			Message: "Cannot analyze complexity for an Internal Error (IE) submission.",
 			Issues:  []ValidationIssue{{Field: "status", Reason: "submission ended with internal judge error (IE)"}},
 		}
-	}
-	if len(sub.SubtaskTimings) == 0 {
+	case "AC", "WA", "TLE", "MLE", "RE":
+	default:
 		return nil, &ValidationError{
-			Message: "Cannot analyze complexity without empirical subtask timings.",
-			Issues:  []ValidationIssue{{Field: "subtask_timings", Reason: "subtask_timings must not be empty"}},
+			Message: "Submission verdict is not eligible for Big-O analysis.",
+			Issues:  []ValidationIssue{{Field: "status", Reason: "verdict must be one of AC, WA, TLE, MLE, RE"}},
+		}
+	}
+	if len(sub.SubtaskTimings) < 1 || len(sub.SubtaskTimings) > maxAISubtaskTimings {
+		return nil, &ValidationError{
+			Message: "Cannot analyze complexity without valid tiered subtask timings.",
+			Issues:  []ValidationIssue{{Field: "subtask_timings", Reason: fmt.Sprintf("subtask_timings must contain between 1 and %d tiers", maxAISubtaskTimings)}},
+		}
+	}
+	switch sub.Language {
+	case "cpp17", "cpp20", "python3":
+	default:
+		return nil, &ValidationError{
+			Message: "Submission language is not supported for Big-O analysis.",
+			Issues:  []ValidationIssue{{Field: "language", Reason: "must be cpp17, cpp20, or python3"}},
+		}
+	}
+	if codeLen := utf8.RuneCountInString(sub.SourceCode); codeLen < 1 || codeLen > maxAISourceCodeLen {
+		return nil, &ValidationError{
+			Message: "Submission source code exceeds AI analysis bounds.",
+			Issues:  []ValidationIssue{{Field: "source_code", Reason: fmt.Sprintf("must be between 1 and %d characters", maxAISourceCodeLen)}},
 		}
 	}
 
@@ -525,10 +579,14 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 		sha256Hex = CanonicalSHA256(sub.Language, sub.SourceCode)
 	}
 
-	if cachedEntry, err := o.orchStore.GetAICache(ctx, sub.ProblemID, sha256Hex); err == nil {
-		return cacheEntryToResult(sub.ID, cachedEntry, true), nil
-	} else if !errors.Is(err, repo.ErrNotFound) {
-		return nil, err
+	if !o.bypassAICache {
+		if cachedEntry, err := o.orchStore.GetAICache(ctx, sub.ProblemID, sha256Hex); err == nil {
+			if o.isUsableAICacheEntry(cachedEntry) {
+				return cacheEntryToResult(sub.ID, cachedEntry, true), nil
+			}
+		} else if !errors.Is(err, repo.ErrNotFound) {
+			return nil, err
+		}
 	}
 
 	// Layer 4: singleflight deduplication per (problem_id, canonical_sha256).
@@ -544,10 +602,14 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 		workCtx, cancel := context.WithTimeout(WithRequestID(context.Background(), reqID), workTimeout+5*time.Second)
 		defer cancel()
 
-		if cachedEntry, err := o.orchStore.GetAICache(workCtx, sub.ProblemID, sha256Hex); err == nil {
-			return &aiAnalysisOutcome{entry: cachedEntry, cached: true}, nil
-		} else if !errors.Is(err, repo.ErrNotFound) {
-			return nil, err
+		if !o.bypassAICache {
+			if cachedEntry, err := o.orchStore.GetAICache(workCtx, sub.ProblemID, sha256Hex); err == nil {
+				if o.isUsableAICacheEntry(cachedEntry) {
+					return &aiAnalysisOutcome{entry: cachedEntry, cached: true}, nil
+				}
+			} else if !errors.Is(err, repo.ErrNotFound) {
+				return nil, err
+			}
 		}
 
 		problem, err := o.orchStore.GetProblemForJudging(workCtx, sub.ProblemID)
@@ -560,15 +622,15 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 			timingsInput = append(timingsInput, AISubtaskTimingInput{
 				Tier:     t.Tier,
 				MaxN:     t.MaxN,
-				Status:   t.Status,
+				Status:   truncateRunes(strings.TrimSpace(t.Status), maxAITimingStatusLen),
 				TimeMS:   t.TimeMS,
 				MemoryKB: t.MemoryKB,
 			})
 		}
 
 		aiResp, err := o.aiClient.AnalyzeComplexity(workCtx, AIAnalyzeComplexityRequest{
-			ProblemTitle:     problem.Title,
-			TargetComplexity: problem.TargetComplexity,
+			ProblemTitle:     truncateRunes(problem.Title, maxAIProblemTitleLen),
+			TargetComplexity: truncateRunes(problem.TargetComplexity, maxAITargetComplexityLen),
 			Language:         sub.Language,
 			SourceCode:       sub.SourceCode,
 			Verdict:          sub.Status,
@@ -598,8 +660,10 @@ func (o *Orchestrator) AnalyzeSubmission(ctx context.Context, viewerRole auth.Ro
 			GuidingQuestions:   questions,
 			ModelVersion:       aiResp.ModelVersion,
 		}
-		if err := o.orchStore.InsertAICache(workCtx, newEntry); err != nil {
-			return nil, err
+		if o.shouldStoreAICacheEntry(newEntry.ModelVersion) {
+			if err := o.orchStore.InsertAICache(workCtx, newEntry); err != nil {
+				return nil, err
+			}
 		}
 		return &aiAnalysisOutcome{entry: &newEntry, cached: false}, nil
 	})
@@ -666,4 +730,42 @@ func countPassedBenchmarks(benchmarks []gwredis.SubtaskBenchmarkPayload) int {
 		}
 	}
 	return passed
+}
+
+func (o *Orchestrator) isUsableAICacheEntry(entry *repo.AICacheEntry) bool {
+	if entry == nil || o.bypassAICache {
+		return false
+	}
+	if !o.allowMockAICache && isMockModelVersion(entry.ModelVersion) {
+		return false
+	}
+	return true
+}
+
+func (o *Orchestrator) shouldStoreAICacheEntry(modelVersion string) bool {
+	if o.bypassAICache {
+		return false
+	}
+	if !o.allowMockAICache && isMockModelVersion(modelVersion) {
+		return false
+	}
+	return true
+}
+
+func isMockModelVersion(version string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(version)), "mock-")
+}
+
+func truncateRunes(s string, maxRunes int) string {
+	if maxRunes <= 0 || utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	count := 0
+	for idx := range s {
+		if count == maxRunes {
+			return s[:idx]
+		}
+		count++
+	}
+	return s
 }
