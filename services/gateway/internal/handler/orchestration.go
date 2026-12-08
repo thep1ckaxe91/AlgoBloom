@@ -168,6 +168,10 @@ func (h *APIHandler) writeOrchestrationError(w http.ResponseWriter, r *http.Requ
 		if retryAfter <= 0 {
 			retryAfter = 15
 		}
+		if rateErr.Err != nil {
+			log.Printf("[orchestration] %s rate-limited (request_id=%s code=%s retry_after=%d): %v",
+				op, RequestIDFromContext(r.Context()), rateErr.UpstreamCode, retryAfter, rateErr.Err)
+		}
 		w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 		WriteError(w, r, http.StatusTooManyRequests, ErrCodeRateLimited, rateErr.Error(), []ErrorDetail{
 			{Field: "retry_after_seconds", Reason: strconv.Itoa(retryAfter)},

@@ -21,6 +21,15 @@ const (
 	DefaultAIGenerateTimeout = 320 * time.Second
 	// DefaultAIAnalyzeTimeout matches live gemini-3.8-flash analyze max (~46s) + margin.
 	DefaultAIAnalyzeTimeout = 60 * time.Second
+
+	publicRateLimitMessage       = "Upstream AI service is temporarily rate limited or unavailable. Retry after backoff."
+	publicAIUnavailableMessage   = "AI service is temporarily unavailable. Please retry later."
+	publicAITimeoutMessage       = "AI service request timed out. Please retry later."
+	publicAIInvalidOutputMessage = "AI service returned an invalid response. Please retry."
+	publicAIUnsatisfiableMessage = "AI service could not generate a problem matching the requested constraints."
+	publicAIGenericErrorMessage  = "AI service failed to process the request."
+	maxPublicEnvelopeMessageLen  = 256
+	maxInternalLogBodyLen        = 512
 )
 
 // AIError represents a structured or transport error returned by services/ai-service.
@@ -205,7 +214,7 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return &AIError{
 				Code:      "UPSTREAM_TIMEOUT",
-				Message:   "AI service request timed out.",
+				Message:   publicAITimeoutMessage,
 				Retryable: true,
 				Err:       err,
 			}
@@ -214,7 +223,7 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 		if errors.As(err, &netErr) && netErr.Timeout() {
 			return &AIError{
 				Code:      "UPSTREAM_TIMEOUT",
-				Message:   "AI service request timed out.",
+				Message:   publicAITimeoutMessage,
 				Retryable: true,
 				Err:       err,
 			}
@@ -224,7 +233,7 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 		}
 		return &AIError{
 			Code:      "UPSTREAM_UNAVAILABLE",
-			Message:   fmt.Sprintf("AI service unavailable: %v", err),
+			Message:   publicAIUnavailableMessage,
 			Retryable: true,
 			Err:       err,
 		}
@@ -242,14 +251,11 @@ func (c *HTTPAIClient) postJSON(ctx context.Context, path string, reqBody, respB
 		if retryAfter <= 0 {
 			retryAfter = 15
 		}
-		msg := aiErr.Message
-		if msg == "" {
-			msg = "Upstream AI quota or request rate limit exceeded. Retry after backoff."
-		}
 		return &RateLimitError{
 			RetryAfterSeconds: retryAfter,
-			Message:           msg,
+			Message:           publicRateLimitMessage,
 			UpstreamCode:      aiErr.Code,
+			Err:               aiErr.Err,
 		}
 	}
 
@@ -271,26 +277,28 @@ func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, raw
 		}
 	}
 
-	var code, msg string
+	var code, envMsg string
 	var retryable bool
 	var env aiErrorEnvelope
+	fromEnvelope := false
 	if err := json.Unmarshal(rawBody, &env); err == nil && env.Error != nil {
+		fromEnvelope = true
 		code = strings.TrimSpace(env.Error.Code)
-		msg = strings.TrimSpace(env.Error.Message)
+		envMsg = strings.TrimSpace(env.Error.Message)
 		retryable = env.Error.Retryable
 	}
 
 	if code == "" {
 		code = fallbackAIErrorCode(statusCode)
 	}
-	if msg == "" {
-		trimmed := strings.TrimSpace(string(rawBody))
-		if trimmed != "" {
-			msg = trimmed
-		} else {
-			msg = fmt.Sprintf("internal AI service %s returned HTTP %d", path, statusCode)
-		}
+
+	msg := publicAIMessageForCode(code)
+	if fromEnvelope && code == "UNSATISFIABLE_REQUEST" && envMsg != "" {
+		msg = truncateRunes(strings.Join(strings.Fields(envMsg), " "), maxPublicEnvelopeMessageLen)
 	}
+
+	rawSnippet := truncateRunes(strings.TrimSpace(string(rawBody)), maxInternalLogBodyLen)
+	internalErr := fmt.Errorf("internal AI %s HTTP %d (code=%s): %s", path, statusCode, code, rawSnippet)
 
 	return &AIError{
 		StatusCode:        statusCode,
@@ -298,6 +306,24 @@ func parseAIErrorResponse(path string, statusCode int, retryAfterHdr string, raw
 		Message:           msg,
 		Retryable:         retryable,
 		RetryAfterSeconds: retryAfter,
+		Err:               internalErr,
+	}
+}
+
+func publicAIMessageForCode(code string) string {
+	switch code {
+	case "UPSTREAM_RATE_LIMITED":
+		return publicRateLimitMessage
+	case "UPSTREAM_UNAVAILABLE":
+		return publicAIUnavailableMessage
+	case "UPSTREAM_TIMEOUT":
+		return publicAITimeoutMessage
+	case "INVALID_MODEL_OUTPUT":
+		return publicAIInvalidOutputMessage
+	case "UNSATISFIABLE_REQUEST":
+		return publicAIUnsatisfiableMessage
+	default:
+		return publicAIGenericErrorMessage
 	}
 }
 

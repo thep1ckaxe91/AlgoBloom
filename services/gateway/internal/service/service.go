@@ -73,6 +73,7 @@ type RateLimitError struct {
 	RetryAfterSeconds int
 	Message           string
 	UpstreamCode      string
+	Err               error
 }
 
 func (e *RateLimitError) Error() string {
