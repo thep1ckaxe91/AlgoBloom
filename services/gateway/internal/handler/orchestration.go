@@ -204,11 +204,61 @@ func toJobResponse(job *repo.Job) jobResponse {
 		ResourceID:   job.ResourceID,
 		Result:       job.Result,
 		ErrorCode:    job.ErrorCode,
-		ErrorMessage: job.ErrorMessage,
+		ErrorMessage: publicJobErrorMessage(job.Status, job.ErrorCode, job.ErrorMessage),
 		CreatedAt:    job.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt:    job.UpdatedAt.UTC().Format(time.RFC3339),
 		CompletedAt:  completedAt,
 	}
+}
+
+func publicJobErrorMessage(status string, errorCode, rawErrorMessage *string) *string {
+	if status != "FAILED" && errorCode == nil && rawErrorMessage == nil {
+		return nil
+	}
+
+	code := ""
+	if errorCode != nil {
+		code = strings.TrimSpace(*errorCode)
+	}
+
+	var msg string
+	switch code {
+	case "UNSATISFIABLE_REQUEST":
+		msg = "AI service could not generate a problem matching the requested constraints."
+	case "UPSTREAM_RATE_LIMITED":
+		msg = "Upstream AI service is temporarily rate limited. Please retry after backoff."
+	case "UPSTREAM_UNAVAILABLE":
+		msg = "AI service is temporarily unavailable. Please retry later."
+	case "UPSTREAM_TIMEOUT":
+		msg = "AI service request timed out. Please retry later."
+	case "INVALID_MODEL_OUTPUT":
+		msg = "AI service returned an invalid response. Please retry."
+	case "AI_SERVICE_ERROR":
+		msg = "AI service failed to process the request."
+	case "GATEWAY_SHUTDOWN":
+		msg = "Job was interrupted because the service restarted. Please retry."
+	case "PERSIST_PROBLEM_FAILED":
+		msg = "Failed to save generated problem. Please retry."
+	case "BROKER_ENQUEUE_FAILED":
+		msg = "Failed to enqueue background job. Please retry."
+	case "INTERNAL_ERROR":
+		msg = "An unexpected internal error occurred. Please retry."
+	case "REFERENCE_COMPILE_ERROR":
+		msg = "Generated reference solution failed to compile during verification."
+	case "GENERATOR_FAILED", "GENERATOR_EMPTY_OUTPUT":
+		msg = "Generated test case generator failed during verification."
+	case "REFERENCE_RUNTIME_ERROR", "REFERENCE_EMPTY_OUTPUT":
+		msg = "Generated reference solution failed while generating expected outputs."
+	case "REFERENCE_VERIFICATION_FAILED":
+		msg = "Generated problem failed automated sandbox self-verification."
+	case "INVALID_VERIFY_JOB", "WORKER_MISCONFIGURED", "WORKER_IO_ERROR",
+		"ZIP_WRITE_ERROR", "ZIP_CLOSE_ERROR", "INIT_YAML_ERROR",
+		"STORAGE_WRITE_ERROR", "VERIFY_GRADER_ERROR":
+		msg = "Problem verification failed due to a sandbox infrastructure error. Please retry."
+	default:
+		msg = "Job failed to complete. Please retry."
+	}
+	return &msg
 }
 
 func validateGenerateProblemRequest(req generateProblemRequest) (service.GenerateProblemInput, []ErrorDetail) {
