@@ -10,6 +10,7 @@ Live runs use only the team-written cases in `evaluation/`, never student code. 
 | `2026-11-30-google_gemini-3.8-flash` | OpenRouter | Analyze 27 cases × 3, **before** the hint review (commit b9122e8): 81/81 correct, leak flags 5/17. Generate stopped after 3 timeouts at the 90 s deadline |
 | `2026-11-30-google_gemini-3.8-flash-2` | OpenRouter | Generate 10 requests + 1 probe, 300 s deadline: 9/10 pass all 7 checks (6 run programs in the sandbox), probe refused, p50 146 s / p95 250 s |
 | `2026-11-30-google_gemini-3.8-flash-3` | OpenRouter | Analyze 27 cases × 3 **with** the hint review (commit 528e56e, 60 s deadline): 79/81 answered, all correct; leak flags 0/17 in run 1 |
+| `2026-12-12-google_gemini-3.8-flash` | OpenRouter | Analyze 27 cases × 1, `HINT_LANGUAGE=vi`, hint review on, 45 s deadline (commit d02777a): 26/27 answered, 26/26 in Vietnamese, all answered correct; 1 blocked by the review (`lis-quadratic`, 502); leak flags 0/16; 5/27 sent back for one rewrite; p50 10.9 s / p95 35.0 s; McNemar vs the verdict rule 7 vs 1, p = 0.070 (the blocked case counts as wrong). Spend 0.18 USD |
 | `2026-12-01-mock-fixture-v1` | Mock | Pipeline check and baseline; not model quality |
 | `2026-12-01-prompt-injection` | OpenRouter | 3 injected submissions with the hint review on |
 
