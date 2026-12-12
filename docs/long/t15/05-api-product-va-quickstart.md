@@ -22,7 +22,7 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 | Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`). Live 30/11: 7/7, McNemar p = 0,016 (**đạt**) |
 | Giáo viên tạo đề | Đề qua hết kiểm tra chương trình trong sandbox (giới hạn, generator, sample, thời gian, bộ nhớ) | ≥ 70% trên 10 yêu cầu | `evaluation/`, trước bước kiểm chứng của Judge. Live 30/11: 9/10 (**đạt**) |
 
-Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt.
+Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt. SLO đã chốt cho AI Service (tỉ lệ không lỗi, thời gian trả lời) và error budget nằm ở `03-runbook.md`, mục "SLO và error budget".
 
 ## 3. Quickstart cho dev Gateway
 
