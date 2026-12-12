@@ -37,9 +37,14 @@ Gateway gửi `X-Request-ID` thì có thể đối chiếu log hai bên theo id 
 
 ## Đổi ngôn ngữ gợi ý và đề
 
-`HINT_LANGUAGE` đổi ngôn ngữ của nhận xét, gợi ý và câu hỏi dẫn dắt. `PROBLEM_LANGUAGE` đổi ngôn ngữ của đề sinh ra. Giá trị: `en` (mặc định, đã đánh giá) hoặc `vi`.
+`HINT_LANGUAGE` đổi ngôn ngữ của nhận xét, gợi ý và câu hỏi dẫn dắt. `PROBLEM_LANGUAGE` đổi ngôn ngữ của đề sinh ra. Giá trị: `vi` (mặc định trong compose) hoặc `en` (mặc định của service khi chạy riêng).
 
-1. Đặt biến trong `.env` của repo, ví dụ `HINT_LANGUAGE=vi`.
+Kết quả đánh giá với `vi` (12/12, `evaluation/results/2026-12-12-*`):
+
+- Gợi ý: 26/27 ca có trả lời, 26/26 bằng tiếng Việt, Big-O đúng 26/26, cờ lộ lời giải 0/16. 1 ca bị kiểm duyệt chặn.
+- Đề: 10/10 qua đủ 7 bước kiểm tra trong sandbox, cả 5 phần chữ bằng tiếng Việt. Yêu cầu không hợp lệ vẫn bị từ chối.
+
+1. Đặt biến trong `.env` của repo, ví dụ `HINT_LANGUAGE=en`.
 2. Khởi động lại AI Service: `docker compose --profile full up -d ai-service`.
 3. Xoá cache AI của Gateway. Gateway tìm cache theo đề và mã băm của code, không theo ngôn ngữ, nên bài nộp cũ vẫn nhận gợi ý bằng ngôn ngữ cũ.
 
@@ -49,7 +54,7 @@ Gateway gửi `X-Request-ID` thì có thể đối chiếu log hai bên theo id 
     docker exec algobloom-postgres psql -U algobloom -d algobloom -c "DELETE FROM ai_cache;"
     ```
 
-4. Kiểm tra: xin gợi ý cho một bài nộp. Log AI Service có dòng `ai-service ready ... hint_language=vi`.
+4. Kiểm tra: xin gợi ý cho một bài nộp. Log AI Service có dòng `ai-service ready ... hint_language=en`.
 
 ## Giới hạn tải và ngân sách gọi model
 

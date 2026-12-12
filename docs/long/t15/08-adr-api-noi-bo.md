@@ -98,6 +98,6 @@ Mỗi ADR có: bối cảnh, quyết định, lý do, đánh đổi.
 
 **Quyết định.** `HINT_LANGUAGE` và `PROBLEM_LANGUAGE` là biến môi trường. Request không có trường ngôn ngữ.
 
-**Lý do.** Cả lớp dùng một ngôn ngữ. Không phải đổi hợp đồng, Gateway và frontend không phải sửa. Mặc định `en` giữ nguyên prompt đã đánh giá ngày 30/11.
+**Lý do.** Cả lớp dùng một ngôn ngữ. Không phải đổi hợp đồng, Gateway và frontend không phải sửa. Service mặc định `en`, giữ nguyên prompt đã đánh giá ngày 30/11. Compose đặt `vi` sau lần đánh giá ngày 12/12: gợi ý 26/26 bằng tiếng Việt và Big-O đúng 26/26; đề 10/10 qua đủ 7 bước kiểm tra.
 
 **Đánh đổi.** Không chọn ngôn ngữ theo từng người dùng. Muốn vậy thì thêm trường tuỳ chọn `language` vào request (thay đổi không phá vỡ). Cache của Gateway không tách theo ngôn ngữ, nên đổi ngôn ngữ phải xoá `ai_cache` (`03-runbook.md`).

@@ -37,7 +37,7 @@ Response examples there are labelled mock fixtures (`model_version: mock-fixture
 ### 4. `GET /metrics` (contract 0.3.0)
 - Needs the API key. Prometheus text format: `ai_http_requests_total{path,method,status}`, `ai_http_request_duration_seconds` (histogram by path), `ai_http_requests_in_flight`. Per worker process. SLOs that use these metrics: `docs/long/t15/03-runbook.md`.
 
-Logs are one JSON object per line (`LOG_FORMAT=json`, default; `text` for plain lines). `HINT_LANGUAGE` / `PROBLEM_LANGUAGE` (`en` default, `vi`) set the language of hints and generated statements; after a switch, clear Gateway `ai_cache`, which is keyed by problem and code hash only. `MAX_CONCURRENT_REQUESTS` and `DAILY_LLM_CALL_BUDGET` protect the model quota (`app/limits.py`). Changes to the contract: [CHANGELOG.md](CHANGELOG.md). Design decisions: [docs/long/t15/08-adr-api-noi-bo.md](../../docs/long/t15/08-adr-api-noi-bo.md).
+Logs are one JSON object per line (`LOG_FORMAT=json`, default; `text` for plain lines). `HINT_LANGUAGE` / `PROBLEM_LANGUAGE` (`en` default in the service, `vi` in `docker-compose.yml`) set the language of hints and generated statements; results for `vi` are in `evaluation/results/2026-12-12-*`; after a switch, clear Gateway `ai_cache`, which is keyed by problem and code hash only. `MAX_CONCURRENT_REQUESTS` and `DAILY_LLM_CALL_BUDGET` protect the model quota (`app/limits.py`). Changes to the contract: [CHANGELOG.md](CHANGELOG.md). Design decisions: [docs/long/t15/08-adr-api-noi-bo.md](../../docs/long/t15/08-adr-api-noi-bo.md).
 
 ## Errors, retry and deadlines (implemented in #11; codes and Gateway mapping still pending confirmation with Khánh)
 All errors use the same envelope as the public Gateway `ErrorResponse`, plus `retryable`:
