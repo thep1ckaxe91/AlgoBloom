@@ -191,7 +191,7 @@ def test_live_openrouter_settings_build_openrouter_client(no_network):
     s = Settings(internal_api_key="k", mock_ai=False, llm_provider="openrouter", openrouter_api_key="o",
                  openrouter_model="google/gemini-3.7-flash", gemini_max_output_tokens=4096, _env_file=None)
     app = create_app(s)
-    llm = app.state.complexity_analyzer.llm
+    llm = app.state.complexity_analyzer.llm.inner  # unwrap BudgetedLLM
     assert isinstance(llm, OpenRouterClient) and llm.model_version == "google/gemini-3.7-flash"
     assert llm.build_body(LLMRequest(task="t", system="s", user="u"))["max_tokens"] == 4096
     with TestClient(app):

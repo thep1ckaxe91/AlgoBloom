@@ -4,6 +4,17 @@ Contract: `openapi.yaml` (`info.version`) and `schemas/*.schema.json`. Only cons
 Rules: [docs/long/t15/02-lifecycle-va-versioning.md](../../docs/long/t15/02-lifecycle-va-versioning.md), section 2.
 Minor = additive, Gateway needs no change. Major = breaking, needs a migration plan.
 
+## 0.4.0 (2026-12-12)
+
+Additive. Gateway needs no change: it already turns any AI 503 into a public 429 with Retry-After.
+
+- Added error codes `SERVICE_BUSY` (503, `Retry-After: 5`, `MAX_CONCURRENT_REQUESTS` reached) and
+  `DAILY_BUDGET_EXHAUSTED` (503, `Retry-After` until midnight UTC, `DAILY_LLM_CALL_BUDGET` used up).
+  Both are returned without calling the model provider.
+- `/metrics` adds `ai_llm_calls_today`, `ai_llm_daily_budget` and `ai_requests_rejected_total`.
+- Added `HINT_LANGUAGE` and `PROBLEM_LANGUAGE` (`en` default, `vi`). Same fields and limits; only
+  the language of the text changes. Not part of the HTTP contract; listed for operators.
+
 ## 0.3.0 (2026-12-12)
 
 Additive. Gateway needs no change.

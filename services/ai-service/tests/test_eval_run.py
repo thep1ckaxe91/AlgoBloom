@@ -250,6 +250,7 @@ def test_full_run_with_mock_writes_report(tmp_path, monkeypatch):
     assert "not evidence of model quality" in report and "Baseline: verdict rule" in report
     # Hint review on by default; the mock review passes every hint.
     assert summary["conditions"]["hint_review"] is True
+    assert (summary["conditions"]["hint_language"], summary["conditions"]["problem_language"]) == ("en", "en")
     assert summary["analyze"]["hints_rewritten"]["count"] == 0 and summary["analyze"]["hints_rewritten"]["of"] == 2  # run 1
     assert "Hints sent back by the hint review" in report
     assert "`lis-nlogn`: `O(N^2)`" in report

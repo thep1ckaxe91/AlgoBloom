@@ -66,11 +66,13 @@ async def _validated_body(request: Request, schema_name: str) -> dict[str, Any]:
 
 @router.post("/generate-problem")
 async def generate_problem(request: Request) -> JSONResponse:
-    body = await _validated_body(request, schemas.GENERATE_REQUEST)
-    return JSONResponse(await request.app.state.problem_generator.run(body))
+    async with request.app.state.limits.slot():  # before reading the body: shed load early
+        body = await _validated_body(request, schemas.GENERATE_REQUEST)
+        return JSONResponse(await request.app.state.problem_generator.run(body))
 
 
 @router.post("/analyze-complexity")
 async def analyze_complexity(request: Request) -> JSONResponse:
-    body = await _validated_body(request, schemas.ANALYZE_REQUEST)
-    return JSONResponse(await request.app.state.complexity_analyzer.run(body))
+    async with request.app.state.limits.slot():
+        body = await _validated_body(request, schemas.ANALYZE_REQUEST)
+        return JSONResponse(await request.app.state.complexity_analyzer.run(body))

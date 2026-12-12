@@ -136,6 +136,11 @@ services:
       GENERATE_DEADLINE_MS: ${GENERATE_DEADLINE_MS:-300000}
       MAX_RETRIES: ${MAX_RETRIES:-3}
       BASE_BACKOFF_MS: ${BASE_BACKOFF_MS:-1000}
+      LOG_FORMAT: ${LOG_FORMAT:-json}
+      HINT_LANGUAGE: ${HINT_LANGUAGE:-vi}
+      PROBLEM_LANGUAGE: ${PROBLEM_LANGUAGE:-vi}
+      MAX_CONCURRENT_REQUESTS: ${MAX_CONCURRENT_REQUESTS:-8}
+      DAILY_LLM_CALL_BUDGET: ${DAILY_LLM_CALL_BUDGET:-0}
     stop_grace_period: 320s
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]

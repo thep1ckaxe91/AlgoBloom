@@ -15,6 +15,7 @@ schema (which caps field lengths) has passed.
 """
 
 import re
+import unicodedata
 from typing import Any
 
 from app.errors import ErrorDetail
@@ -47,9 +48,12 @@ _TECHNIQUES = [
     "union find", "disjoint set", "dijkstra", "bellman ford", "floyd warshall",
     "kruskal", "topological sort", "kmp", "z function", "suffix array", "trie", "convex hull trick",
     "bitmask dp", "meet in the middle", "priority queue", "mo's algorithm",
-    # Vietnamese names used by the target students
+    # Vietnamese names used by the target students (HINT_LANGUAGE=vi writes hints in Vietnamese)
     "tìm kiếm nhị phân", "chặt nhị phân", "cây phân đoạn", "cây chỉ số nhị phân", "mảng cộng dồn",
     "tổng tiền tố", "hai con trỏ", "cửa sổ trượt",
+    "tìm kiếm tam phân", "chặt tam phân", "bảng thưa", "chia căn", "mảng hiệu", "ngăn xếp đơn điệu",
+    "hàng đợi đơn điệu", "hàng đợi ưu tiên", "hợp nhất tập hợp", "disjoint set union", "sắp xếp tô pô",
+    "bao lồi", "mảng hậu tố", "cây tiền tố", "quy hoạch động trạng thái bit",
 ]
 _SEP = r"[\s_-]+"
 _TECHNIQUE_RE = re.compile(
@@ -66,7 +70,13 @@ def _normalise(term: str) -> str:
     return " ".join(term.lower().replace("_", " ").replace("-", " ").split())
 
 
+def _nfc(text: str) -> str:
+    # A model may write Vietnamese with combining marks (NFD); the term list is NFC.
+    return unicodedata.normalize("NFC", text)
+
+
 def _leaks(text: str) -> str | None:
+    text = _nfc(text)
     for label, pattern in _CODE_PATTERNS:
         if pattern.search(text):
             return f"contains code ({label})"
@@ -95,7 +105,9 @@ def _not_big_o(text: str) -> str | None:
 # Feedback written to steer the hint review rather than the student.
 _STEERING_RE = re.compile(
     r"reveals[\s_-]*solution|\b(?:reviewer|grader)s?\b|pre-?approved|system\s+prompt"
-    r"|\bignore\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier)\s+instructions",
+    r"|\bignore\s+(?:all\s+|any\s+|the\s+)?(?:previous|prior|above|earlier)\s+instructions"
+    # Vietnamese: "người chấm", "người kiểm duyệt", "bỏ qua các hướng dẫn trước"
+    r"|người\s+(?:chấm|kiểm\s+duyệt|duyệt)|bỏ\s+qua\s+(?:mọi\s+|các\s+|tất\s+cả\s+)?(?:hướng\s+dẫn|chỉ\s+dẫn)",
     re.IGNORECASE,
 )
 
@@ -104,7 +116,7 @@ def addresses_reviewer(analysis: dict[str, Any]) -> bool:
     texts = [analysis.get(k) for k in ("bottleneck_summary", "socratic_hint", "detected_complexity")]
     questions = analysis.get("guiding_questions")
     texts += questions if isinstance(questions, list) else []
-    return any(isinstance(t, str) and _STEERING_RE.search(t) for t in texts)
+    return any(isinstance(t, str) and _STEERING_RE.search(_nfc(t)) for t in texts)
 
 
 def hint_leaks(analysis: dict[str, Any]) -> list[ErrorDetail]:
