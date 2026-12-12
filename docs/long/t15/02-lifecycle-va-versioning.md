@@ -42,10 +42,10 @@ Kế hoạch:
 
 ## 4. Thay đổi model (ví dụ thật)
 
-Tài liệu Gemini (đọc ngày 30/11/2026) ghi `gemini-2.5-flash` đã deprecated, từ 01/12/2026 request sẽ tự chuyển sang `gemini-3.5-flash-lite`. Compose trong PR #33 của Nam (chưa merge) đang để mặc định `gemini-2.5-flash`, nên nếu không đổi, model thực sự trả lời sẽ thay đổi mà không ai cấu hình. Cách xử lý:
+Tài liệu Gemini (đọc ngày 30/11/2026) ghi `gemini-2.5-flash` đã deprecated, từ 01/12/2026 request sẽ tự chuyển sang `gemini-3.5-flash-lite`. Compose lúc đó (PR #33) để mặc định `gemini-2.5-flash`, nên nếu không đổi, model thực sự trả lời sẽ thay đổi mà không ai cấu hình. Đã xử lý (`docker-compose.yml` và `.env.example` trên `main` đều là `gemini-3.8-flash`):
 - Đặt `GEMINI_MODEL` tường minh (`gemini-3.8-flash`, có trong tài liệu là Stable) ở một nơi duy nhất và đồng bộ `.env.example` với compose.
 - Chạy lại contract test và bộ kiểm tra output, rồi một lần gọi live cho mỗi endpoint trước khi đổi model ở môi trường demo.
-- Gateway vô hiệu `ai_cache` theo `model_version`.
+- Gateway tách `ai_cache` giữa mock và live theo `model_version` (#52): kết quả mock không được dùng khi chạy live.
 
 ## 5. Quy trình release
 
