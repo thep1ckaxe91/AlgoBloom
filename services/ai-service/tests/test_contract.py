@@ -81,6 +81,10 @@ def test_routes_match_spec_operations(client):
     assert served == documented
 
 
+def test_app_version_matches_spec(client):
+    assert client.app.version == SPEC["info"]["version"]
+
+
 def test_error_codes_match_spec_enum():
     assert {c.value for c in AIErrorCode} == set(SPEC["components"]["schemas"]["AIErrorCode"]["enum"])
 

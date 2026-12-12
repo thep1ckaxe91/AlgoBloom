@@ -19,6 +19,9 @@ from app.llm_client.openrouter import OpenRouterClient
 
 log = logging.getLogger("algobloom.ai")
 
+# Must equal info.version in openapi.yaml (checked by tests/test_contract.py).
+CONTRACT_VERSION = "0.2.0-w14"
+
 
 def _default_llm(settings: Settings) -> LLMClient:
     if settings.mock_ai:
@@ -61,7 +64,7 @@ def create_app(
     app = FastAPI(
         lifespan=lifespan,
         title="AlgoBloom AI Pedagogical Service",
-        version="0.1.0",
+        version=CONTRACT_VERSION,
         # The contract is services/ai-service/openapi.yaml; no generated docs on an internal port.
         docs_url=None,
         redoc_url=None,
