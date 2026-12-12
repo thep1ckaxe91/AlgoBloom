@@ -7,11 +7,18 @@ from functools import cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import schemas, security
 from app.agents import ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
-from app.errors import AIErrorCode, AIServiceError, error_response, request_id_of
+from app.errors import (
+    AIErrorCode,
+    AIServiceError,
+    ErrorDetail,
+    error_response,
+    request_id_of,
+)
 from app.llm_client import LLMClient, RetryPolicy
 from app.llm_client.gemini import GeminiClient
 from app.llm_client.mock import MockLLMClient
@@ -79,6 +86,20 @@ def create_app(
     @app.exception_handler(AIServiceError)
     async def _ai_error(request: Request, exc: AIServiceError) -> JSONResponse:
         return error_response(exc, request_id_of(request))
+
+    @app.exception_handler(StarletteHTTPException)
+    async def _routing_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Unknown path or wrong method: same envelope as every other error, not {"detail": ...}.
+        if exc.status_code == 405:
+            err = AIServiceError(AIErrorCode.METHOD_NOT_ALLOWED, "Method not allowed for this path.")
+        elif exc.status_code == 404:
+            err = AIServiceError(
+                AIErrorCode.NOT_FOUND, "No such endpoint.", [ErrorDetail("path", "is not an AI service endpoint")]
+            )
+        else:
+            log.warning("unexpected HTTPException %d request_id=%s", exc.status_code, request_id_of(request))
+            err = AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred.")
+        return error_response(err, request_id_of(request), extra_headers=dict(exc.headers or {}))
 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:

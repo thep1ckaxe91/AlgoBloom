@@ -10,6 +10,9 @@ info:
     - Request/response bodies are defined by the JSON Schemas in `./schemas/` (single source of truth).
     - Every `/internal/ai/*` call requires `X-Internal-API-Key`. `GET /health` is an unauthenticated
       liveness probe that exposes no configuration or secrets.
+    - Every error, including an unknown path (`404 NOT_FOUND`) or a wrong method
+      (`405 METHOD_NOT_ALLOWED`, with `Allow`), uses the `AIErrorResponse` envelope. Routing errors
+      are returned only after the API key check passes.
     - The service is stateless: job state, PostgreSQL and the `ai_cache` lookup belong to Gateway.
     - Response examples below are **mock fixtures** (`model_version: mock-fixture-v1`), not live model
       output. Live-provider evidence is tracked in issue #12.
@@ -271,6 +274,8 @@ components:
       type: string
       enum:
         - UNAUTHORIZED
+        - NOT_FOUND
+        - METHOD_NOT_ALLOWED
         - VALIDATION_ERROR
         - PAYLOAD_TOO_LARGE
         - UNSATISFIABLE_REQUEST

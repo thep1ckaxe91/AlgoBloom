@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-from app.errors import _ERROR_TABLE, AIErrorCode
+from app.errors import _ERROR_TABLE, ROUTING_CODES, AIErrorCode
 from app.llm_client import ProviderError
 from app.llm_client.mock import MockLLMClient, _fixture
 from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
@@ -93,7 +93,7 @@ def test_error_codes_match_spec_enum():
 def test_every_error_status_is_declared(path):
     declared = set(SPEC["paths"][path]["post"]["responses"])
     used = {str(status) for code, (status, _) in _ERROR_TABLE.items()
-            if code is not AIErrorCode.UNSATISFIABLE_REQUEST or path == GENERATE}
+            if code not in ROUTING_CODES and (code is not AIErrorCode.UNSATISFIABLE_REQUEST or path == GENERATE)}
     assert used <= declared, f"{path} lacks {sorted(used - declared)}"
 
 

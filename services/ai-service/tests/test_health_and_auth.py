@@ -51,3 +51,25 @@ def test_api_key_never_logged(client, caplog):
 
 def test_settings_repr_hides_secrets(settings):
     assert API_KEY not in repr(settings)
+
+
+def test_unknown_path_without_key_is_401(client):
+    # Routing errors come after the key check: an unauthenticated caller cannot map endpoints.
+    assert client.get("/internal/ai/nope").status_code == 401
+
+
+def test_unknown_path_uses_error_envelope(client):
+    r = client.get("/internal/ai/nope", headers={**AUTH, "X-Request-ID": "req-gw-404"})
+    assert r.status_code == 404
+    err = r.json()["error"]
+    assert err["code"] == "NOT_FOUND"
+    assert err["retryable"] is False
+    assert err["request_id"] == "req-gw-404"
+    assert r.headers["X-Request-ID"] == "req-gw-404"
+
+
+def test_wrong_method_uses_error_envelope_and_allow_header(client):
+    r = client.get(AI_PATHS[0], headers=AUTH)
+    assert r.status_code == 405
+    assert r.json()["error"]["code"] == "METHOD_NOT_ALLOWED"
+    assert r.headers["Allow"] == "POST"
