@@ -1,0 +1,144 @@
+{
+  "conditions": {
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "thinking_level": "provider default",
+    "temperature": "provider default",
+    "max_output_tokens": null,
+    "started_utc": "2026-12-12T14:46:36+00:00",
+    "commit": "d14b3c8",
+    "max_retries": 3,
+    "hint_review": true,
+    "hint_language": "en",
+    "problem_language": "vi",
+    "deadline_ms": "analyze 45000, generate 300000",
+    "delay_between_calls_s": 6.0,
+    "analyze_repeats": 1,
+    "program_checks": "docker",
+    "analyze_timings": "docker: Linux aarch64, g++ (Debian 14.2.0-19) 14.2.0, Python 3.12.14 (dataset build a5407da)",
+    "python": "3.12.14",
+    "finished_utc": "2026-12-12T15:05:48+00:00"
+  },
+  "generate": {
+    "requests": 10,
+    "schema_valid_problem": {
+      "count": 10,
+      "of": 10,
+      "pct": 100.0,
+      "ci95": [
+        72.2,
+        100.0
+      ]
+    },
+    "refused_main_requests": 0,
+    "outcomes": {
+      "ok": 10
+    },
+    "programs_checked": 10,
+    "check_errors": [],
+    "checks": {
+      "limits_honoured": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "generator_runs": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "generator_deterministic": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "reference_compiles": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "samples_match": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "reference_runs_all_tiers": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "reference_within_memory": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      }
+    },
+    "flags_true": {
+      "generator_scales": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "reference_output_varies": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      }
+    },
+    "all_checks_pass_of_requests": {
+      "count": 10,
+      "of": 10,
+      "pct": 100.0,
+      "ci95": [
+        72.2,
+        100.0
+      ]
+    },
+    "duplicates": [],
+    "probes": {
+      "probe-advanced-tags-800": "pass: refused"
+    },
+    "latency": {
+      "n": 10,
+      "p50_ms": 105106,
+      "p95_ms": 176333,
+      "max_ms": 176333
+    }
+  }
+}
