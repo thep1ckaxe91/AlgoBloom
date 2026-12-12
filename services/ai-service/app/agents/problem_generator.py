@@ -9,7 +9,7 @@ from app.agents import prompts
 from app.agents.prompts import REFUSAL_FIELDS
 from app.agents.base import Agent, invalid_output, output_schema
 from app.errors import AIErrorCode, AIServiceError, ErrorDetail
-from app.llm_client import LLMRequest
+from app.llm_client import LLMClient, LLMRequest, RetryPolicy
 
 TASK = "generate_problem"
 _SERVICE_OWNED = ("model_version",)
@@ -49,11 +49,15 @@ def _model_output_schema() -> dict[str, Any]:
 
 
 class ProblemGenerator(Agent):
+    def __init__(self, llm: LLMClient, policy: RetryPolicy, deadline_ms: int, *, language: str = "en"):
+        super().__init__(llm, policy, deadline_ms)
+        self.language = language
+
     async def run(self, request: dict[str, Any]) -> dict[str, Any]:
         data = await self.ask_json(
             LLMRequest(
                 task=TASK,
-                system=prompts.GENERATE_SYSTEM,
+                system=prompts.generate_system(self.language),
                 user=prompts.generate_user(request),
                 output_schema=_model_output_schema(),
             )

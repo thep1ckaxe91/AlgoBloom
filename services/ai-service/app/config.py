@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     # Raw request body cap, checked before JSON parsing (413 PAYLOAD_TOO_LARGE).
     max_body_bytes: int = Field(default=524_288, ge=1_024)
 
+    # Language of the text students and teachers read. en = the evaluated default.
+    # HINT_LANGUAGE: analyze feedback (summary, hint, questions); PROBLEM_LANGUAGE: generated statements.
+    hint_language: Literal["en", "vi"] = "en"
+    problem_language: Literal["en", "vi"] = "en"
+
     # LOG_FORMAT=json: one JSON object per line for a log tool; text: the older plain lines.
     log_format: Literal["json", "text"] = "json"
 

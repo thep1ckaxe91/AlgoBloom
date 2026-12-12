@@ -80,9 +80,15 @@ def create_app(
     )
     app.state.settings = settings
     app.state.metrics = metrics.Metrics()
-    app.state.problem_generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms)
+    app.state.problem_generator = ProblemGenerator(
+        llm, policy, settings.generate_deadline_ms, language=settings.problem_language
+    )
     app.state.complexity_analyzer = ComplexityAnalyzer(
-        llm, policy, settings.analyze_deadline_ms, review_hints=settings.hint_review
+        llm,
+        policy,
+        settings.analyze_deadline_ms,
+        review_hints=settings.hint_review,
+        language=settings.hint_language,
     )
 
     @app.exception_handler(AIServiceError)
@@ -117,7 +123,13 @@ def create_app(
     app.include_router(health.router)
     app.include_router(ai.router)
     security.install(app, settings.internal_api_key.get_secret_value())
-    log.info("ai-service ready mock_ai=%s model=%s", settings.mock_ai, llm.model_version)
+    log.info(
+        "ai-service ready mock_ai=%s model=%s hint_language=%s problem_language=%s",
+        settings.mock_ai,
+        llm.model_version,
+        settings.hint_language,
+        settings.problem_language,
+    )
     return app
 
 

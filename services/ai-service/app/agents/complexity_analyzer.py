@@ -32,9 +32,18 @@ class ComplexityAnalyzer(Agent):
     shown. All calls share one deadline.
     """
 
-    def __init__(self, llm: LLMClient, policy: RetryPolicy, deadline_ms: int, *, review_hints: bool = False):
+    def __init__(
+        self,
+        llm: LLMClient,
+        policy: RetryPolicy,
+        deadline_ms: int,
+        *,
+        review_hints: bool = False,
+        language: str = "en",
+    ):
         super().__init__(llm, policy, deadline_ms)
         self.review_hints = review_hints
+        self.language = language
         # Process-wide counters (no request content), read by the evaluation harness.
         self.stats = {"reviewed": 0, "rewritten": 0, "rejected": 0}
 
@@ -47,7 +56,7 @@ class ComplexityAnalyzer(Agent):
         if not await self._reveals(request, data, deadline):
             return data
         self.stats["rewritten"] += 1
-        data = await self._analyse(request, prompts.analyze_user(request) + prompts.REWRITE_NOTE, deadline)
+        data = await self._analyse(request, prompts.analyze_user(request) + prompts.rewrite_note(self.language), deadline)
         if await self._reveals(request, data, deadline):
             self.stats["rejected"] += 1
             raise invalid_output([ErrorDetail("socratic_hint", REVIEW_REASON)])
@@ -57,7 +66,7 @@ class ComplexityAnalyzer(Agent):
         data = await self.ask_json(
             LLMRequest(
                 task=TASK,
-                system=prompts.ANALYZE_SYSTEM,
+                system=prompts.analyze_system(self.language),
                 user=user,
                 output_schema=output_schema(schemas.ANALYZE_RESPONSE, _SERVICE_OWNED),
             ),
@@ -75,7 +84,7 @@ class ComplexityAnalyzer(Agent):
         verdict = await self.ask_json(
             LLMRequest(
                 task=REVIEW_TASK,
-                system=prompts.HINT_REVIEW_SYSTEM,
+                system=prompts.hint_review_system(self.language),
                 user=prompts.hint_review_user(request, analysis),
                 output_schema=REVIEW_SCHEMA,
             ),

@@ -298,6 +298,8 @@ async def main_async(args: argparse.Namespace) -> int:
         "commit": git_state(),
         "max_retries": settings.max_retries,
         "hint_review": settings.hint_review,
+        "hint_language": settings.hint_language,
+        "problem_language": settings.problem_language,
         "deadline_ms": f"analyze {settings.analyze_deadline_ms}, generate {settings.generate_deadline_ms}",
         "delay_between_calls_s": delay,
         "analyze_repeats": args.repeats,
@@ -312,12 +314,13 @@ async def main_async(args: argparse.Namespace) -> int:
         if a_items:
             agent = ComplexityAnalyzer(llm, RetryPolicy(max_retries=settings.max_retries,
                                                         base_backoff_ms=settings.base_backoff_ms),
-                                       settings.analyze_deadline_ms, review_hints=settings.hint_review)
+                                       settings.analyze_deadline_ms, review_hints=settings.hint_review,
+                                       language=settings.hint_language)
             await run_analyze(agent, a_items, delay, args.repeats, out, analyze_records)
         if g_items:
             agent = ProblemGenerator(llm, RetryPolicy(max_retries=settings.max_retries,
                                                       base_backoff_ms=settings.base_backoff_ms),
-                                     settings.generate_deadline_ms)
+                                     settings.generate_deadline_ms, language=settings.problem_language)
             await run_generate(agent, g_items, delay, mode, out, generate_records)
     except Aborted as exc:
         conditions["aborted"] = str(exc)
