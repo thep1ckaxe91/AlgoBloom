@@ -1,7 +1,7 @@
 """Request ID, internal API key check and access log.
 
-The API key is compared in constant time and is never logged; logs carry only method, path,
-status, duration and request ID.
+The API key is compared in constant time and is never logged; logs carry only method, path
+(no query string), status, duration and request ID.
 """
 
 import hmac
@@ -59,19 +59,29 @@ def install(app: FastAPI, internal_api_key: str) -> None:
             except Exception:
                 # Handled here (not only by the app-level handler) so the failure gets an access-log
                 # line and is not re-raised to the server, which would log a second traceback.
-                error_log.exception("unhandled error request_id=%s", request_id)
+                error_log.exception(
+                    "unhandled error request_id=%s", request_id, extra={"request_id": request_id}
+                )
                 response = error_response(
                     AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."),
                     request_id,
                 )
             response.headers[REQUEST_ID_HEADER] = request_id
 
+        duration_ms = round((time.perf_counter() - started) * 1000)
         log.info(
-            "%s %s -> %d in %.0fms request_id=%s",
+            "%s %s -> %d in %dms request_id=%s",
             request.method,
             request.url.path,
             response.status_code,
-            (time.perf_counter() - started) * 1000,
+            duration_ms,
             request_id,
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+            },
         )
         return response

@@ -1,6 +1,7 @@
 """App factory. Run with: uvicorn app.main:app --host 0.0.0.0 --port 8001"""
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import cache
@@ -9,7 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import schemas, security
+from app import logs, schemas, security
 from app.agents import ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
 from app.errors import (
@@ -103,7 +104,8 @@ def create_app(
 
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
-        log.exception("unhandled error request_id=%s", request_id_of(request))
+        rid = request_id_of(request)
+        log.exception("unhandled error request_id=%s", rid, extra={"request_id": rid})
         return error_response(
             AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."),
             request_id_of(request),
@@ -120,7 +122,9 @@ def create_app(
 
 @cache
 def _app_from_env() -> FastAPI:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # Read directly (not via Settings) so that a configuration error is itself logged in this format;
+    # Settings still validates the value, and app.preflight rejects a bad one before uvicorn starts.
+    logs.configure(os.environ.get("LOG_FORMAT", "json").lower())
     try:
         return create_app()
     except Exception:
