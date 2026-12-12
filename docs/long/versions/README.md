@@ -1,13 +1,13 @@
 # Lộ trình bốn phiên bản của Long — T12 đến T15
 
-**Mốc hiện tại:** T14. Không gắn ngày deadline khi chưa có lịch học cụ thể.
+**Mốc hiện tại:** T15 (T12–T14 đã merge vào `main`). Không gắn ngày deadline khi chưa có lịch học cụ thể.
 
 | Mốc | Nhánh | Bàn giao bắt buộc |
 |---|---|---|
 | T12 | `docs/w12-long-ai-design` | Thiết kế, chốt công nghệ, API examples và evidence #3 |
 | T13 | `feat/w13-long-ai-service` | Runtime P0 #11/#12, test cơ bản và tích hợp backend/DB thật ([chi tiết](w13.md)) |
-| T14 | `feat/w14-long-ai-quality` (PR #48) | MVP hoàn chỉnh, integration/regression, môi trường demo tái hiện ([chi tiết](w14.md)) |
-| T15 | `chore/w15-long-ai-quality-release` | Security/performance/lifecycle/quickstart và final evidence |
+| T14 | `feat/w14-long-ai-quality` (PR #48, đã merge) | MVP hoàn chỉnh, integration/regression, môi trường demo tái hiện ([chi tiết](w14.md)) |
+| T15 | `chore/w15-long-ai-quality-release` (PR #26) | Security/performance/lifecycle/quickstart và final evidence ([chi tiết](w15.md)) |
 
 ## Cách dùng nhánh
 Các nhánh khởi tạo độc lập từ cùng `origin/main`, mỗi nhánh có kế hoạch riêng. Đây là nhánh chuẩn bị, chưa phải bốn bản phần mềm đã chạy. Sau mỗi mốc được review và merge, cập nhật nhánh kế tiếp bằng main mới trước khi triển khai. Không merge nhánh tương lai chỉ để ghi nhận kế hoạch là code hoàn thành. PR #22 là báo cáo tổng quan riêng, không là phụ thuộc bắt buộc.
