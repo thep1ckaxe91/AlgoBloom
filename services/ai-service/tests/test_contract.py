@@ -16,7 +16,7 @@ from jsonschema import Draft202012Validator
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
-from app.errors import _ERROR_TABLE, AIErrorCode
+from app.errors import _ERROR_TABLE, ROUTING_CODES, AIErrorCode
 from app.llm_client import ProviderError
 from app.llm_client.mock import MockLLMClient, _fixture
 from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
@@ -45,7 +45,8 @@ def _pointer(*parts: str) -> str:
 
 def _response(path: str, status: int) -> tuple[dict, tuple[str, ...]]:
     """Return the (resolved) response object and its JSON pointer parts in the spec."""
-    parts = ("paths", path, "post" if path != "/health" else "get", "responses", str(status))
+    (method,) = SPEC["paths"][path]  # every path has exactly one operation
+    parts = ("paths", path, method, "responses", str(status))
     resp = SPEC
     for p in parts:
         resp = resp[p]
@@ -81,6 +82,10 @@ def test_routes_match_spec_operations(client):
     assert served == documented
 
 
+def test_app_version_matches_spec(client):
+    assert client.app.version == SPEC["info"]["version"]
+
+
 def test_error_codes_match_spec_enum():
     assert {c.value for c in AIErrorCode} == set(SPEC["components"]["schemas"]["AIErrorCode"]["enum"])
 
@@ -89,7 +94,7 @@ def test_error_codes_match_spec_enum():
 def test_every_error_status_is_declared(path):
     declared = set(SPEC["paths"][path]["post"]["responses"])
     used = {str(status) for code, (status, _) in _ERROR_TABLE.items()
-            if code is not AIErrorCode.UNSATISFIABLE_REQUEST or path == GENERATE}
+            if code not in ROUTING_CODES and (code is not AIErrorCode.UNSATISFIABLE_REQUEST or path == GENERATE)}
     assert used <= declared, f"{path} lacks {sorted(used - declared)}"
 
 
@@ -130,6 +135,12 @@ class _Raises:
 
     async def complete_json(self, request):
         raise self.exc
+
+
+def test_metrics_401_matches_spec(client):
+    r = client.get("/metrics")
+    assert r.status_code == 401
+    assert list(_validator_for("/metrics", 401).iter_errors(r.json())) == []
 
 
 def test_health_matches_spec(client):

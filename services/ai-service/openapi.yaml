@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AlgoBloom AI Pedagogical Service (internal)
-  version: 0.2.0-w14
+  version: 0.3.0
   summary: Internal contract between Core Gateway and the AI Service.
   description: |
     Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
@@ -10,6 +10,9 @@ info:
     - Request/response bodies are defined by the JSON Schemas in `./schemas/` (single source of truth).
     - Every `/internal/ai/*` call requires `X-Internal-API-Key`. `GET /health` is an unauthenticated
       liveness probe that exposes no configuration or secrets.
+    - Every error, including an unknown path (`404 NOT_FOUND`) or a wrong method
+      (`405 METHOD_NOT_ALLOWED`, with `Allow`), uses the `AIErrorResponse` envelope. Routing errors
+      are returned only after the API key check passes.
     - The service is stateless: job state, PostgreSQL and the `ai_cache` lookup belong to Gateway.
     - Response examples below are **mock fixtures** (`model_version: mock-fixture-v1`), not live model
       output. Live-provider evidence is tracked in issue #12.
@@ -26,7 +29,7 @@ tags:
   - name: Analysis
     description: Empirical Big-O diagnosis and Socratic hint
   - name: Ops
-    description: Liveness probe
+    description: Liveness probe and metrics
 
 paths:
   /health:
@@ -46,6 +49,28 @@ paths:
                 status: ok
                 service: algobloom-ai-service
                 mock_ai: true
+
+  /metrics:
+    get:
+      tags: [Ops]
+      summary: RED metrics in the Prometheus text format (API key required)
+      operationId: getMetrics
+      description: |
+        Request count by path, method and status; latency histogram by path; requests in flight.
+        Counts are per worker process. `/health` and `/metrics` are not counted; unknown paths share
+        the label `path="other"`.
+      responses:
+        '200':
+          description: Prometheus exposition format 0.0.4
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                ai_http_requests_total{path="/internal/ai/analyze-complexity",method="POST",status="200"} 12
+                ai_http_requests_in_flight 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /internal/ai/generate-problem:
     post:
@@ -271,6 +296,8 @@ components:
       type: string
       enum:
         - UNAUTHORIZED
+        - NOT_FOUND
+        - METHOD_NOT_ALLOWED
         - VALIDATION_ERROR
         - PAYLOAD_TOO_LARGE
         - UNSATISFIABLE_REQUEST

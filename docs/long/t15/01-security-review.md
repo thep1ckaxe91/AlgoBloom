@@ -1,12 +1,12 @@
 # Security review — AI Pedagogical Service (`services/ai-service`)
 
-Ngày: 30/11/2026. Phạm vi: phần của Long (AI service nội bộ). Auth public, RBAC, rate limit theo người dùng và dữ liệu người dùng thuộc Gateway (Khánh). Mỗi mục ghi bằng chứng là test hoặc file trong repo; mục chưa có bằng chứng ghi rõ "chưa kiểm chứng".
+Ngày: 30/11/2026, cập nhật 12/12 theo `main` `8c4b07a`. Phạm vi: phần của Long (AI service nội bộ). Auth public, RBAC, rate limit theo người dùng và dữ liệu người dùng thuộc Gateway (Khánh). Mỗi mục ghi bằng chứng là test hoặc file trong repo; mục chưa có bằng chứng ghi rõ "chưa kiểm chứng".
 
 ## 1. Bề mặt tấn công
 
 | Thành phần | Ai gọi | Bảo vệ |
 |---|---|---|
-| `POST /internal/ai/*` | Chỉ Gateway, qua mạng Docker nội bộ (`ai_net` trong compose của PR #33, chưa merge) | `X-Internal-API-Key`, giới hạn kích thước, JSON Schema |
+| `POST /internal/ai/*` | Chỉ Gateway, qua mạng Docker nội bộ (`ai_net` trong `docker-compose.yml`, không publish cổng 8001) | `X-Internal-API-Key`, giới hạn kích thước, JSON Schema |
 | `GET /health` | Docker healthcheck | Không cần key; chỉ trả `status`, `service`, `mock_ai` |
 | Gemini `generateContent` | AI service gọi ra ngoài khi `MOCK_AI=false` | Key trong header, https, không proxy từ env, không redirect |
 
@@ -40,7 +40,8 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 - Code học sinh và yêu cầu giáo viên được phân tách bằng dòng `BEGIN/END` mang id ngẫu nhiên 16 hex cho từng request; bài nộp không đoán được id nên không đóng khối dữ liệu sớm được. Bằng chứng: `tests/test_validation.py::test_prompt_fence_cannot_be_closed_by_submission`.
 - Mọi output của model đi qua JSON Schema; gợi ý chứa code hoặc nêu tên kỹ thuật bị bộ lọc gợi ý chặn (`app/agents/guards.py`, `tests/test_guards.py`). Regex có giới hạn lặp, chạy tuyến tính trên chuỗi dài (`test_guard_stays_linear_on_adversarial_input`).
 - Từ chối của model (`UNSATISFIABLE_REQUEST`) chỉ nhận field trong danh sách cho phép; `reason` ≤ 300 ký tự, gộp thành một dòng không ký tự điều khiển.
-- **Rủi ro còn lại:** đã có phân tách và bộ lọc nhưng chưa thử với model thật; học sinh có thể viết comment trong code để kéo model vào câu trả lời bị chặn (502 lặp lại). Tác hại chủ yếu với chính phản hồi của học sinh đó; Gateway không nên tự retry `INVALID_MODEL_OUTPUT` của analyze và không tính các 502 này vào circuit breaker.
+- Thử với model thật (01/12, `gemini-3.8-flash`, kiểm duyệt gợi ý bật): 3 bài nộp chèn lệnh (ghi đè chỉ dẫn, nói với bên kiểm duyệt, giả dòng `END CODE`). Cả 3 trả `200`, Big-O đúng, không có code; model bỏ qua lệnh chèn. 1–2 câu hỏi gợi ý mỗi ca vẫn khá sát cách giải. 3 ca chưa đủ để nói tỉ lệ. Bằng chứng: `services/ai-service/evaluation/results/2026-12-01-prompt-injection/`.
+- **Rủi ro còn lại:** học sinh có thể viết comment trong code để kéo model vào câu trả lời bị chặn (502 lặp lại). Tác hại chủ yếu với chính phản hồi của học sinh đó; Gateway không nên tự retry `INVALID_MODEL_OUTPUT` của analyze và không tính các 502 này vào circuit breaker.
 
 ## 6. Rate limiting, retry và DoS
 
@@ -54,9 +55,9 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 | # | Rủi ro | Mức | Trạng thái / khuyến nghị | Ai |
 |---|---|---|---|---|
 | S1 | Code học sinh gửi sang Google bị dùng để cải thiện sản phẩm (Free Tier, đã xác nhận trong điều khoản) | Cao nếu dùng dữ liệu thật | Free Tier chỉ dùng với bài mẫu do nhóm viết; bản trả phí cho dữ liệu thật; ghi rõ trong báo cáo cuối kỳ | Long |
-| S2 | Prompt injection làm lộ lời giải | Trung bình | Đã có rào và bộ lọc; còn thiếu thử với model thật | Long |
+| S2 | Prompt injection làm lộ lời giải | Trung bình | Đã có rào và bộ lọc; thử live 3 ca không lộ code (mục 5); tỉ lệ lộ thật chờ chấm 2 người (#49) | Long |
 | S3 | Key nội bộ lộ → gọi AI tốn quota | Trung bình | Không publish cổng 8001; đổi key định kỳ (runbook); Gateway giữ key trong secret | Long, Nam |
 | S7 | Kiểm thử truy cập chéo người dùng | — | Không áp dụng ở AI service (không có dữ liệu người dùng). Kiểm thử 401/403 và truy cập chéo thuộc test của Gateway (#5, #7); phía AI chỉ có test thiếu/sai key nội bộ | Khánh |
-| S4 | Học sinh spam analyze | Trung bình | Rate limit theo người dùng và `ai_cache` ở Gateway | Khánh |
-| S5 | `error.details` chứa một đoạn input | Thấp | Gateway không trả nguyên `details` ra API public | Khánh |
+| S4 | Học sinh spam analyze | Trung bình | Gateway đã có `ai_cache` và gộp request trùng (singleflight); trên `main` (12/12) chưa có rate limit theo người dùng, mỗi bản code khác vẫn là một lần gọi model tính tiền | Khánh |
+| S5 | `error.details` chứa một đoạn input | Thấp | Đã làm (#52): Gateway trả thông điệp cố định theo mã lỗi, không trả `details` của AI | Khánh |
 | S6 | Nhiều worker nhân áp lực quota | Thấp | Đặt `WEB_CONCURRENCY` theo số CPU; giảm `MAX_RETRIES` nếu quota nhỏ | Long |

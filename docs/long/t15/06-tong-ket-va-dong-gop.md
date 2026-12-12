@@ -1,6 +1,6 @@
 # Tổng kết và đóng góp của Long — AI Pedagogical Service
 
-Ngày: 01/12/2026. Ghi theo bằng chứng trong repo; mục nào chưa có bằng chứng ghi rõ "chưa".
+Ngày: 01/12/2026, cập nhật 12/12 theo `main` `8c4b07a`. Ghi theo bằng chứng trong repo; mục nào chưa có bằng chứng ghi rõ "chưa".
 
 ## 1. Yêu cầu ban đầu so với kết quả
 
@@ -13,8 +13,8 @@ Ngày: 01/12/2026. Ghi theo bằng chứng trong repo; mục nào chưa có bằ
 | Retry có backoff khi 429/503 | Có, mở rộng sang 5xx tạm thời, có deadline | `app/llm_client/retry.py`, `tests/test_retry.py` |
 | `MOCK_AI=true` tất định, offline | Có; trùng example của Prism | `tests/test_mock_endpoints.py` |
 | Gọi Gemini thật, lưu output thật | Có (30/11–01/12). Gemini trực tiếp với `gemini-2.5-flash` và `gemini-3.5-flash-lite`; `gemini-3.8-flash` qua OpenRouter vì Free Tier trả 403/429/503 | `evaluation/results/README.md` |
-| Bằng chứng về chất lượng output AI | Có kết quả live (mục dưới). **Chưa** có hai người chấm gợi ý | `services/ai-service/evaluation/`, `evaluation/results/` |
-| Tích hợp với Gateway, DB, Judge thật | **Chưa**: Gateway chưa gọi AI service | — |
+| Bằng chứng về chất lượng output AI | Có kết quả live (mục dưới). Chấm gợi ý 2 người: B (Nam) đủ 27/27, A (Long) **chưa** (#49) | `services/ai-service/evaluation/`, `evaluation/results/` |
+| Tích hợp với Gateway, DB, Judge thật | Có. E2E trình duyệt với AI thật (08–09/12): sinh đề → Judge kiểm chứng → mở đề, nộp O(N²)/CE/O(N log N), Big-O lần đầu 11,8 s và từ cache 1,5 s, `X-Request-ID` khớp Gateway ↔ AI. Code trên `main` `8c4b07a` trùng bản đã chạy (chỉ khác tài liệu) | `docs/long/t14/e2e-live-2026-12-09/` |
 
 Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ chối `UNSATISFIABLE_REQUEST`, phân tách prompt chống injection, kiểm tra cấu hình trước khi khởi động, nhiều worker, load test, bộ đánh giá chất lượng, provider thứ hai OpenRouter (`LLM_PROVIDER`), lần gọi kiểm duyệt gợi ý (`HINT_REVIEW`) và các tài liệu T14/T15.
 
@@ -32,12 +32,14 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 
 ## 2. Hạn chế còn lại
 
-- Chưa có người chấm gợi ý: tỉ lệ lộ thật chưa biết, cờ tự động chỉ là cận dưới. Với 27 ca, 27/27 đúng chỉ cho cận dưới khoảng 87,5% (Wilson 95%); muốn chứng minh tỉ lệ đúng khoảng 99% cần khoảng 300 ca.
+- Chấm gợi ý mới có một người (B): chưa tính được độ đồng thuận, tỉ lệ lộ thật chưa chốt; cờ tự động chỉ là cận dưới. Với 27 ca, 27/27 đúng chỉ cho cận dưới khoảng 87,5% (Wilson 95%); muốn chứng minh tỉ lệ đúng khoảng 99% cần khoảng 300 ca.
 - Bộ đánh giá nhỏ, khoảng tin cậy rộng (±18 điểm trên 27 ca, khoảng ±30 điểm trên nhóm 7 ca), code mẫu sạch và tên bài quen thuộc, nên kết quả chỉ nói về "code chuẩn do nhóm viết", không thay được dữ liệu thật.
 - Bộ lọc gợi ý dựa trên regex: có thể chặn nhầm hoặc bỏ sót cách diễn đạt khác.
 - Đề sinh ra chỉ được kiểm tra hình thức ở AI service; đúng hay sai phụ thuộc bước kiểm chứng ở Judge (của Nam). Nếu lời giải mẫu sai, generator và reference có thể "tự khớp" với nhau (rủi ro R1 trong `t12/01-thiet-ke-ai.md`).
 - Số đo tải chỉ có với mock, client chạy cùng máy. Độ trễ live (một request mỗi lần): analyze có kiểm duyệt p95 khoảng 30 s, chậm nhất 46 s, vượt deadline cũ 25 s ở 11/81 lời gọi; generate p50 146 s, vượt deadline cũ 90 s. Deadline mới 45 s và 300 s (1/81 lời gọi analyze vượt); timeout Gateway 60 s và 320 s (#45).
-- Commit `fe7bd70` (commit kế hoạch T13, đã push) ghi email cá nhân thay vì email noreply của GitHub; các commit khác dùng noreply.
+- Commit `fe7bd70` (commit kế hoạch T13, đã push) ghi email cá nhân thay vì email noreply của GitHub; commit kế hoạch T15 của PR #26 cũng vậy và được ghi lại bằng noreply khi rebase (12/12). Các commit khác dùng noreply.
+- Gợi ý trả tiếng Anh trong giao diện tiếng Việt: hợp đồng chưa có tham số ngôn ngữ (thấy trong E2E 08–09/12).
+- Gateway chưa có rate limit theo người dùng cho analyze (`01-security-review.md`, S4).
 - Không được gửi code thật của học sinh qua Gemini Free Tier (điều khoản cho phép Google dùng nội dung đó); demo live phải dùng bài mẫu hoặc bản trả phí.
 
 ## 3. Đóng góp
@@ -46,22 +48,27 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 
 | Mục | Trạng thái |
 |---|---|
-| PR #23: thiết kế AI và tài liệu T12 | Đã merge |
-| PR #22, #24, #25, #26: báo cáo nháp và kế hoạch T13–T15 | Mở (draft) |
-| Issue #11 (khung service), #12 (Gemini) | Đang làm; #11 đủ DoD trên nhánh, chờ review |
-| Nhánh `docs/w12-long-polish` | Đã push, chưa mở PR |
-| Nhánh `feat/w13-long-ai-service` | Đã push (cập nhật PR #24) |
-| Nhánh `feat/w14-long-ai-quality` | Đã push (01/12), chưa mở PR. PR #25 (draft) hiện trỏ nhánh kế hoạch `feat/w14-long-ai-integration`; cần chọn: cập nhật PR #25 hay mở PR mới cho nhánh này |
+| PR #23 (thiết kế T12), #36 (quyết định thiết kế T12) | Đã merge |
+| PR #24: AI service cốt lõi T13 (#11) | Đã merge |
+| PR #48: live Gemini, kiểm duyệt gợi ý, bộ đánh giá (T14) | Đã merge (08/12) |
+| PR #54: E2E trình duyệt với AI thật | Đã merge (08/12) |
+| PR #26: checklist và tài liệu T15 | Mở, cập nhật theo `main` (12/12) |
+| PR #22, #25: báo cáo nháp, kế hoạch T14 | Đóng, không merge |
+| Issue #11, #12 | Đã đóng |
+| Issue #49 (chấm gợi ý), #59 (T15) | Đang làm |
 
 ### Review và phối hợp với thành viên khác
 
 - Review PR #33 của Nam (docker-compose): chạy thử script kiểm tra, tìm ra lỗi quyền file làm Postgres khởi tạo 0 bảng và Swagger trả 403 với spec, script xoá volume dev; gửi diff sửa đã chạy pass (comment dạng review trên PR #33).
 - Comment trên issue #7 (Khánh): bảng mã lỗi AI và cách Gateway xử lý, không trả `details` ra public, timeout, đề xuất sửa ví dụ `/analyze` trong hợp đồng public.
 - Comment trên issue #31 (Nam): thông số image `ai-service` và snippet compose.
+- E2E trên `main` + #47 + #48 (07/12), comment trên PR #47: compose còn mặc định `gemini-2.5-flash` và thiếu biến môi trường cho OpenRouter, kiểm duyệt gợi ý và deadline; đã được sửa trên `main`.
+- Review PR #52 (Khánh, 08/12): job sinh đề có thể kẹt `RUNNING` khi Gateway dừng giữa chừng, lỗi AI của analyze mất `ai_request_id` trong log, Gateway và AI chấp nhận `X-Request-ID` theo hai bộ ký tự khác nhau.
+- Nhắc #45 (07–08/12): Gateway còn timeout cố định 30 s cho AI; đã sửa trong #52 (60 s / 320 s).
 
 ### Commit
 
-Từ `main` đến đầu nhánh `feat/w14-long-ai-quality`: hơn 100 commit nhỏ, tất cả đứng tên LongSei (một commit `fe7bd70` dùng email cá nhân, xem mục 2). Xem bằng `git log --oneline main..feat/w14-long-ai-quality`.
+Trên `main` (`8c4b07a`): 136 trên 203 commit không phải merge đứng tên LongSei, đều là commit nhỏ. Xem bằng `git log origin/main --no-merges --author=LongSei --oneline`.
 
 ## 4. Bài học
 

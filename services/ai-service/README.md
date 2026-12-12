@@ -34,6 +34,11 @@ Response examples there are labelled mock fixtures (`model_version: mock-fixture
 ### 3. `GET /health`
 - No API key. Returns `200 OK` `{ "status": "ok", "service": "algobloom-ai-service", "mock_ai": true|false }`.
 
+### 4. `GET /metrics` (contract 0.3.0)
+- Needs the API key. Prometheus text format: `ai_http_requests_total{path,method,status}`, `ai_http_request_duration_seconds` (histogram by path), `ai_http_requests_in_flight`. Per worker process. SLOs that use these metrics: `docs/long/t15/03-runbook.md`.
+
+Logs are one JSON object per line (`LOG_FORMAT=json`, default; `text` for plain lines). Changes to the contract: [CHANGELOG.md](CHANGELOG.md). Design decisions: [docs/long/t15/08-adr-api-noi-bo.md](../../docs/long/t15/08-adr-api-noi-bo.md).
+
 ## Errors, retry and deadlines (implemented in #11; codes and Gateway mapping still pending confirmation with Khánh)
 All errors use the same envelope as the public Gateway `ErrorResponse`, plus `retryable`:
 `{ "error": { "code", "message", "details": [], "request_id", "retryable" } }`.
@@ -49,6 +54,7 @@ All errors use the same envelope as the public Gateway `ErrorResponse`, plus `re
 | `UPSTREAM_UNAVAILABLE` | 503 + `Retry-After` | Provider 503 persisted after retries | Same as above |
 | `UPSTREAM_TIMEOUT` | 504 | Request deadline reached | Analyze → public `500`; generate job `FAILED` |
 | `INTERNAL_ERROR` | 500 | Unexpected error, or the provider rejected the request (400/401/402/403/404: bad key, bad model ID, no credits, bad request) | Public `500 INTERNAL_ERROR`; alert, since it usually means misconfiguration |
+| `NOT_FOUND`, `METHOD_NOT_ALLOWED` | 404, 405 | Unknown path or wrong method (only after the key check); never returned by the two AI operations | Gateway bug; never retry |
 
 Gateway should map any code it does not recognise by HTTP status (4xx/5xx → public `500 INTERNAL_ERROR`), so adding an AI error code is not a breaking change. The public `ErrorBody.code` enum has no 502/503/504 equivalents; adding a public `SERVICE_UNAVAILABLE` is a contract change for Gateway to decide.
 
@@ -100,10 +106,11 @@ Code layout, kept so P1 (#16 self-revision, #17 adversarial review) can wrap the
 |---|---|
 | `app/config.py` | Settings from the environment; secrets as `SecretStr`; `app/preflight.py` validates them before uvicorn starts |
 | `app/schemas.py` | Loads `schemas/*.schema.json`, field-level errors, tier business rules |
-| `app/security.py` | `X-Internal-API-Key` check (constant time), `X-Request-ID`, access log without headers |
+| `app/security.py` | `X-Internal-API-Key` check (constant time), `X-Request-ID`, access log without headers, metrics hook |
+| `app/logs.py`, `app/metrics.py` | JSON log lines with whitelisted fields; RED metrics for `/metrics` |
 | `app/llm_client/` | `LLMClient` interface, retry/backoff policy, `MockLLMClient` (fixtures = `openapi.yaml` examples), `GeminiClient` (REST, header key, no env proxies, no redirects) |
 | `app/agents/` | Prompts, one model call per request, output validation; fills `model_version` and echoes `target_complexity` |
-| `app/routes/` | `/health`, `/internal/ai/*`; request validation before any model call |
+| `app/routes/` | `/health`, `/metrics`, `/internal/ai/*`; request validation before any model call |
 | `app/errors.py` | `AIErrorResponse` envelope and code → HTTP status / `retryable` |
 | `evaluation/`, `loadtest/` | Offline quality evaluation and load test; not part of the image |
 

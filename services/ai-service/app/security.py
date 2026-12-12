@@ -1,7 +1,7 @@
 """Request ID, internal API key check and access log.
 
-The API key is compared in constant time and is never logged; logs carry only method, path,
-status, duration and request ID.
+The API key is compared in constant time and is never logged; logs carry only method, path
+(no query string), status, duration and request ID.
 """
 
 import hmac
@@ -45,33 +45,54 @@ def install(app: FastAPI, internal_api_key: str) -> None:
         request_id = _request_id(request)
         request.state.request_id = request_id
         started = time.perf_counter()
+        stats = request.app.state.metrics
+        counted = stats.label_path(request.url.path) is not None
+        stats.in_flight += counted
+        try:
+            response = await _respond(request, call_next, request_id, internal_api_key)
+        finally:
+            # finally: a client disconnect cancels the task, and the gauge must still go down.
+            stats.in_flight -= counted
 
-        if request.url.path not in PUBLIC_PATHS and not _key_ok(
-            request.headers.get(API_KEY_HEADER), internal_api_key
-        ):
-            response: Response = error_response(
-                AIServiceError(AIErrorCode.UNAUTHORIZED, "Missing or invalid internal API key."),
-                request_id,
-            )
-        else:
-            try:
-                response = await call_next(request)
-            except Exception:
-                # Handled here (not only by the app-level handler) so the failure gets an access-log
-                # line and is not re-raised to the server, which would log a second traceback.
-                error_log.exception("unhandled error request_id=%s", request_id)
-                response = error_response(
-                    AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."),
-                    request_id,
-                )
-            response.headers[REQUEST_ID_HEADER] = request_id
-
+        elapsed = time.perf_counter() - started
+        stats.observe(request.url.path, request.method, response.status_code, elapsed)
+        duration_ms = round(elapsed * 1000)
         log.info(
-            "%s %s -> %d in %.0fms request_id=%s",
+            "%s %s -> %d in %dms request_id=%s",
             request.method,
             request.url.path,
             response.status_code,
-            (time.perf_counter() - started) * 1000,
+            duration_ms,
             request_id,
+            extra={
+                "request_id": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "status": response.status_code,
+                "duration_ms": duration_ms,
+            },
         )
         return response
+
+
+async def _respond(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+    request_id: str,
+    internal_api_key: str,
+) -> Response:
+    if request.url.path not in PUBLIC_PATHS and not _key_ok(request.headers.get(API_KEY_HEADER), internal_api_key):
+        return error_response(
+            AIServiceError(AIErrorCode.UNAUTHORIZED, "Missing or invalid internal API key."), request_id
+        )
+    try:
+        response = await call_next(request)
+    except Exception:
+        # Handled here (not only by the app-level handler) so the failure gets an access-log
+        # line and is not re-raised to the server, which would log a second traceback.
+        error_log.exception("unhandled error request_id=%s", request_id, extra={"request_id": request_id})
+        response = error_response(
+            AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."), request_id
+        )
+    response.headers[REQUEST_ID_HEADER] = request_id
+    return response

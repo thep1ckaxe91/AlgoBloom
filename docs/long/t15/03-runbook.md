@@ -1,6 +1,6 @@
 # Runbook — AI Pedagogical Service
 
-Ngày: 30/11/2026. Dùng khi demo hoặc vận hành `services/ai-service`. Mỗi lỗi có dấu hiệu, cách kiểm tra và cách xử lý.
+Ngày: 30/11/2026, cập nhật 12/12/2026 (log JSON, `/metrics`, SLO). Dùng khi demo hoặc vận hành `services/ai-service`. Mỗi lỗi có dấu hiệu, cách kiểm tra và cách xử lý.
 
 ## Kiểm tra nhanh
 
@@ -8,9 +8,19 @@ Ngày: 30/11/2026. Dùng khi demo hoặc vận hành `services/ai-service`. Mỗ
 curl -s http://ai-service:8001/health          # {"status":"ok","service":"algobloom-ai-service","mock_ai":...}
 docker inspect -f '{{.State.Health.Status}}' <container>   # algobloom-ai-service trong compose của PR #33
 docker logs --since 10m <container> | grep -E ' -> (4|5)[0-9][0-9] |provider'
+# Từ một container trong mạng ai_net (key lấy từ biến môi trường, không gõ trực tiếp):
+curl -s -H "X-Internal-API-Key: $INTERNAL_API_KEY" http://ai-service:8001/metrics
 ```
 
-Mỗi dòng access log có `request_id`. Gateway gửi `X-Request-ID` thì có thể đối chiếu log hai bên theo id đó.
+Từ `0.3.0`, mỗi dòng log là một object JSON (`LOG_FORMAT=json`, mặc định). Trường `msg` giữ nguyên dòng text cũ, nên lệnh `grep` ở trên vẫn dùng được. Access log có thêm các trường `request_id`, `method`, `path`, `status`, `duration_ms`. Đặt `LOG_FORMAT=text` để quay lại dạng text.
+
+Lọc các request lỗi của analyze:
+
+```bash
+docker logs --since 1h <container> 2>&1 | jq -c 'select(.path=="/internal/ai/analyze-complexity" and .status>=500) | {ts, status, duration_ms, request_id}'
+```
+
+Gateway gửi `X-Request-ID` thì có thể đối chiếu log hai bên theo id đó.
 
 ## Sự cố thường gặp
 
@@ -39,7 +49,51 @@ Mỗi dòng access log có `request_id`. Gateway gửi `X-Request-ID` thì có t
 
 ## Theo dõi sau triển khai
 
-- Tỉ lệ `5xx` theo mã (`502`/`503`/`504`) và theo `model_version`.
-- Thời gian phản hồi p95 của mỗi endpoint: access log ghi thời gian từng request (`... -> 200 in 12ms`); tính p95 bằng script hoặc đưa log vào công cụ log tập trung nếu nhóm có.
+- Tỉ lệ `5xx` theo status (`502`/`503`/`504`): `ai_http_requests_total` trên `/metrics`. Theo `model_version`: xem log.
+- Thời gian phản hồi p95 của mỗi endpoint: histogram `ai_http_request_duration_seconds` trên `/metrics`, hoặc trường `duration_ms` trong log JSON.
 - Số lần `provider rejected` (thường là lỗi cấu hình).
 - Bộ nhớ container: khoảng 45 MiB cho 1 worker, 115 MiB cho 2 worker (đo ngày 30/11/2026 với mock).
+
+## SLO và error budget
+
+Áp dụng khi chạy với Gemini API thật. Cửa sổ đo: 30 ngày trượt. Nguồn: `/metrics` của AI Service. Cột "Đo được" lấy từ các lần chạy live ngày 30/11/2026, mỗi lúc một request (`services/ai-service/evaluation/results/`, thư mục `…-flash-2` và `…-flash-3`).
+
+| SLI | SLO | Đo được 30/11 | Trạng thái |
+|---|---|---|---|
+| Tỉ lệ request analyze và generate **không** trả `5xx` | ≥ 98% | analyze 79/81 (97,5%); generate 9/10. Gộp: 88/91 (96,7%) | **Chưa đạt** |
+| Tỉ lệ request analyze trả lời trong 30 s | ≥ 95% | 75/81 (92,6%); p95 30,2 s | **Chưa đạt** |
+| Tỉ lệ request generate trả lời trong 300 s | ≥ 95% | 10/10; p95 250 s | Đạt |
+
+Nguyên nhân các lỗi đo được:
+- Analyze: 2 lỗi `502`. Bước kiểm duyệt gợi ý chặn câu trả lời (`review_blocked`). Đây là chặn có chủ đích: thà báo lỗi còn hơn đưa gợi ý lộ lời giải.
+- Analyze: lần đo dùng deadline 60 s. Với deadline 45 s hiện tại, thêm 1 request (46,3 s) sẽ thành `504`, tức 78/81.
+- Generate: 1 lỗi `502 INVALID_MODEL_OUTPUT` (output sai schema).
+
+Lý do chọn ngưỡng:
+- 98%, không phải 99%: mọi request phụ thuộc Gemini API bên ngoài, và Gemini có lúc giới hạn tốc độ hoặc chậm hơn deadline.
+- 30 s cho analyze: học sinh chờ đồng bộ, và Gateway hết giờ ở 60 s. Mục tiêu p95 < 10 s trong `05-api-product-va-quickstart.md` là mục tiêu cải tiến, chưa phải cam kết.
+- 300 s cho generate: bằng deadline. Generate chạy nền, giáo viên theo dõi job.
+- Ngưỡng không được hạ xuống cho vừa số đo. Hai SLO chưa đạt là việc cần làm tiếp.
+
+`4xx` không tính là lỗi của service: đó là request sai của caller (`401`, `413`, `422`).
+
+**Error budget.** 2% số request trong 30 ngày. Ví dụ: 1000 request thì được phép 20 request lỗi `5xx`.
+
+Chính sách:
+1. Dùng hết 50% budget trong 7 ngày: xem bảng sự cố ở trên và tìm nguyên nhân theo status (`503` thường là quota, `504` là model chậm).
+2. Dùng hết budget: dừng đổi model và prompt. Chỉ merge thay đổi sửa độ tin cậy cho đến khi tỉ lệ quay lại dưới ngưỡng.
+3. Khi demo mà budget đang cạn: bật `MOCK_AI=true` và nói rõ là mock.
+
+Truy vấn PromQL (khi nhóm có Prometheus; cấu hình scrape phải gửi header `X-Internal-API-Key`):
+
+```promql
+# Tỉ lệ không lỗi 5xx, 30 ngày
+1 - sum(increase(ai_http_requests_total{path=~"/internal/ai/.*",status=~"5.."}[30d]))
+  / sum(increase(ai_http_requests_total{path=~"/internal/ai/.*"}[30d]))
+
+# Tỉ lệ analyze trả lời trong 30 s
+sum(increase(ai_http_request_duration_seconds_bucket{path="/internal/ai/analyze-complexity",le="30.0"}[30d]))
+  / sum(increase(ai_http_request_duration_seconds_count{path="/internal/ai/analyze-complexity"}[30d]))
+```
+
+Hạn chế: số liệu tính theo từng process và mất khi container khởi động lại. `increase()` xử lý được việc bộ đếm về 0, nhưng nếu không có Prometheus lưu lại thì chỉ xem được số liệu từ lần khởi động gần nhất.

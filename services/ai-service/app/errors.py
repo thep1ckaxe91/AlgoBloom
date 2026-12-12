@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse
 
 class AIErrorCode(StrEnum):
     UNAUTHORIZED = "UNAUTHORIZED"
+    NOT_FOUND = "NOT_FOUND"
+    METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
     VALIDATION_ERROR = "VALIDATION_ERROR"
     PAYLOAD_TOO_LARGE = "PAYLOAD_TOO_LARGE"
     UNSATISFIABLE_REQUEST = "UNSATISFIABLE_REQUEST"
@@ -19,9 +21,14 @@ class AIErrorCode(StrEnum):
     INTERNAL_ERROR = "INTERNAL_ERROR"
 
 
+# Raised by routing (unknown path, wrong method), never by an operation.
+ROUTING_CODES = frozenset({AIErrorCode.NOT_FOUND, AIErrorCode.METHOD_NOT_ALLOWED})
+
 # code -> (HTTP status, retryable)
 _ERROR_TABLE: dict[AIErrorCode, tuple[int, bool]] = {
     AIErrorCode.UNAUTHORIZED: (401, False),
+    AIErrorCode.NOT_FOUND: (404, False),
+    AIErrorCode.METHOD_NOT_ALLOWED: (405, False),
     AIErrorCode.VALIDATION_ERROR: (422, False),
     AIErrorCode.PAYLOAD_TOO_LARGE: (413, False),
     AIErrorCode.UNSATISFIABLE_REQUEST: (422, False),
@@ -57,7 +64,9 @@ class AIServiceError(Exception):
         return _ERROR_TABLE[self.code][1]
 
 
-def error_response(err: AIServiceError, request_id: str) -> JSONResponse:
+def error_response(
+    err: AIServiceError, request_id: str, extra_headers: dict[str, str] | None = None
+) -> JSONResponse:
     body = {
         "error": {
             "code": err.code.value,
@@ -67,7 +76,7 @@ def error_response(err: AIServiceError, request_id: str) -> JSONResponse:
             "retryable": err.retryable,
         }
     }
-    headers = {"X-Request-ID": request_id}
+    headers = {**(extra_headers or {}), "X-Request-ID": request_id}
     if err.retry_after_s is not None and err.status_code == 503:
         headers["Retry-After"] = str(max(1, err.retry_after_s))
     return JSONResponse(status_code=err.status_code, content=body, headers=headers)

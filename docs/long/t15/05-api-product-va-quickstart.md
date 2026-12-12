@@ -14,7 +14,7 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 
 | Use case | Chỉ số | Mục tiêu đề xuất | Đo ở đâu |
 |---|---|---|---|
-| Giáo viên tạo đề | Tỉ lệ đề sinh ra qua được bước kiểm chứng của judge | ≥ 70% ở MVP | Gateway (trạng thái job `PUBLISHED` / `FAILED`) |
+| Giáo viên tạo đề | Tỉ lệ đề sinh ra qua được bước kiểm chứng của judge | ≥ 70% ở MVP | Gateway (job `COMPLETED` / `FAILED`, đề `PUBLISHED`) |
 | Học sinh xin gợi ý | Tỉ lệ `502 INVALID_MODEL_OUTPUT` của analyze | < 5% | Access log AI service |
 | Học sinh xin gợi ý | p95 thời gian analyze với Gemini thật | < 10 s (deadline 45 s) | Access log. Live 30/11: p95 khoảng 30 s, **chưa đạt** |
 | Tiết kiệm quota | Tỉ lệ cache hit `ai_cache` | ≥ 50% khi cả lớp nộp cùng bài | Gateway |
@@ -22,7 +22,7 @@ Ngày: 30/11/2026. Consumer duy nhất của AI service là **Gateway** (Khánh)
 | Học sinh xin gợi ý | Big-O đúng so với luật "chỉ nhìn verdict" (27 ca, kèm số ca đúng trên 7 ca luật sai) | Model hơn luật theo kiểm định McNemar cặp đôi (p < 0,05) | `evaluation/` (`uv run python -m evaluation.run`). Live 30/11: 7/7, McNemar p = 0,016 (**đạt**) |
 | Giáo viên tạo đề | Đề qua hết kiểm tra chương trình trong sandbox (giới hạn, generator, sample, thời gian, bộ nhớ) | ≥ 70% trên 10 yêu cầu | `evaluation/`, trước bước kiểm chứng của Judge. Live 30/11: 9/10 (**đạt**) |
 
-Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt.
+Các mục tiêu là đề xuất để nhóm chốt, chưa phải kết quả đã đạt. SLO đã chốt cho AI Service (tỉ lệ không lỗi, thời gian trả lời) và error budget nằm ở `03-runbook.md`, mục "SLO và error budget".
 
 ## 3. Quickstart cho dev Gateway
 
@@ -96,35 +96,34 @@ Retry-After: 15
 {"error":{"code":"UPSTREAM_RATE_LIMITED","message":"Model provider rate limit persisted after 3 retries.","details":[{"field":"retry_after_seconds","reason":"15"}],"request_id":"req-9a8b7c6d-2006","retryable":true}}
 ```
 
-### 3.4. Cách Gateway xử lý lỗi (đề xuất, chờ Khánh xác nhận)
+### 3.4. Cách Gateway xử lý lỗi (đã làm ở #52, `main` `8c4b07a`)
 
-| Nhận từ AI service | Gateway nên làm |
-|---|---|
-| `200` | Validate lại nếu muốn, lưu kèm `model_version` (để vô hiệu `ai_cache` khi đổi model) |
-| `401`, `413`, `422 VALIDATION_ERROR` | Lỗi phía Gateway hoặc cấu hình: log theo `request_id`, trả public `500`, không retry. Nên chặn input học sinh quá lớn trước khi gọi |
-| `422 UNSATISFIABLE_REQUEST` | Job sinh đề `FAILED`, hiển thị `details[].reason` cho **giáo viên** dưới dạng văn bản thuần |
-| `502 INVALID_MODEL_OUTPUT` | Job `FAILED`; analyze trả public `500`. Không tự retry analyze |
-| `503` + `Retry-After` | Analyze: public `429 RATE_LIMITED` kèm thời gian chờ; generate: job `FAILED` |
-| `504` | Analyze: public `500`; generate: job `FAILED` |
-| `500 INTERNAL_ERROR` | Public `500 INTERNAL_ERROR`; cảnh báo, vì thường là lỗi cấu hình (key hoặc model ID sai) |
-| Mã lạ | Theo HTTP status: 4xx/5xx → public `500 INTERNAL_ERROR` |
+| Nhận từ AI service | Analyze (đồng bộ) | Generate (job nền) |
+|---|---|---|
+| `200` | Lưu `ai_cache` (mock và live tách theo `model_version`), trả học sinh | Lưu đề `VERIFYING`, gửi `verify_jobs` cho Judge |
+| `503` (`UPSTREAM_RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`) | Public `429 RATE_LIMITED` kèm `Retry-After` (mặc định 15 s nếu AI không gửi) | Job `FAILED` với mã của AI |
+| `422 UNSATISFIABLE_REQUEST` | — | Job `FAILED`; giáo viên thấy câu cố định "could not generate a problem matching the requested constraints", không thấy `reason` của model |
+| `502`, `504`, `401`, `413`, `422 VALIDATION_ERROR`, `500` | Public `500 INTERNAL_ERROR` | Job `FAILED` với mã của AI và câu cố định theo mã |
 
-Timeout HTTP của Gateway phải lớn hơn deadline của AI service (45 s cho analyze, 300 s cho generate; Gateway đặt 60 s và 320 s). Không trả nguyên `error.details` ra API public.
+- Gateway không trả `error.details` hay thông điệp của AI ra API public (`publicJobErrorMessage`, `writeOrchestrationError`).
+- Timeout HTTP của Gateway lớn hơn deadline của AI service: 60 s / 320 s so với 45 s / 300 s.
+- Gateway gửi `X-Request-ID` sang AI; E2E 08–09/12 thấy ID khớp ở cả generate và analyze.
+- Khác đề xuất ban đầu: lý do từ chối (`UNSATISFIABLE_REQUEST.details[].reason`) không hiện cho giáo viên; có thể thêm sau nếu cần.
 
 ## 4. Luồng tích hợp
 
 ```
-Giáo viên ── POST /api/v1/problems:generate ──> Gateway ── 202 + jobId
+Giáo viên ── POST /api/v1/problems/generate ──> Gateway ── 202 + jobId
 Gateway ── POST /internal/ai/generate-problem (X-Internal-API-Key, X-Request-ID=jobId) ──> AI service
 AI service ── 200 đề + generator + reference ──> Gateway ── verify_jobs (Redis) ──> Judge
-Judge ── verify_results ──> Gateway ── job PUBLISHED / FAILED
+Judge ── verify_results ──> Gateway ── job COMPLETED (đề PUBLISHED) / FAILED
 Giáo viên ── GET /api/v1/jobs/{jobId} (polling) ──> Gateway
 
 Học sinh ── POST /api/v1/submissions/{id}/analyze ──> Gateway: kiểm tra quyền, ai_cache
    cache miss ── POST /internal/ai/analyze-complexity ──> AI service ── 200 gợi ý ──> Gateway lưu cache ──> học sinh
 ```
 
-Phía AI service đã sẵn sàng; phía Gateway chưa gọi tại thời điểm viết (#7).
+Đã chạy thật trên trình duyệt với AI, DB và Judge thật (08–09/12): sinh đề khoảng 83 s đến `COMPLETED`, analyze lần đầu 11,8 s, lần sau từ cache 1,5 s. Bằng chứng: [`../t14/e2e-live-2026-12-09/`](../t14/e2e-live-2026-12-09/README.md).
 
 ## 5. Hướng phát triển
 

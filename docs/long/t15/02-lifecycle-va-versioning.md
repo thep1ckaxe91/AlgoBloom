@@ -6,7 +6,7 @@ Ngày: 30/11/2026. Phạm vi: hợp đồng `services/ai-service/openapi.yaml` (
 
 | Đối tượng | Hiện tại | Nơi ghi |
 |---|---|---|
-| Hợp đồng HTTP nội bộ | `0.2.0-w14` (field `info.version`; `0.1.0-w12` ở T12, tăng minor ở W14 vì thêm `413`, giới hạn kích thước, từ chối `UNSATISFIABLE_REQUEST`) | `services/ai-service/openapi.yaml` |
+| Hợp đồng HTTP nội bộ | `0.3.0` (field `info.version`; `CONTRACT_VERSION` trong code phải bằng số này). Lịch sử: `0.1.0-w12` → `0.2.0-w14` → `0.3.0` | `services/ai-service/openapi.yaml`, [`CHANGELOG.md`](../../../services/ai-service/CHANGELOG.md) |
 | Schema request/response | Một bộ duy nhất, là nguồn sự thật | `services/ai-service/schemas/*.schema.json` |
 | Model | `GEMINI_MODEL` (mặc định `gemini-3.8-flash`) | biến môi trường; trả về trong `model_version` của mỗi response |
 | Prompt | Theo commit | `app/agents/prompts.py` |
@@ -42,10 +42,10 @@ Kế hoạch:
 
 ## 4. Thay đổi model (ví dụ thật)
 
-Tài liệu Gemini (đọc ngày 30/11/2026) ghi `gemini-2.5-flash` đã deprecated, từ 01/12/2026 request sẽ tự chuyển sang `gemini-3.5-flash-lite`. Compose trong PR #33 của Nam (chưa merge) đang để mặc định `gemini-2.5-flash`, nên nếu không đổi, model thực sự trả lời sẽ thay đổi mà không ai cấu hình. Cách xử lý:
+Tài liệu Gemini (đọc ngày 30/11/2026) ghi `gemini-2.5-flash` đã deprecated, từ 01/12/2026 request sẽ tự chuyển sang `gemini-3.5-flash-lite`. Compose lúc đó (PR #33) để mặc định `gemini-2.5-flash`, nên nếu không đổi, model thực sự trả lời sẽ thay đổi mà không ai cấu hình. Đã xử lý (`docker-compose.yml` và `.env.example` trên `main` đều là `gemini-3.8-flash`):
 - Đặt `GEMINI_MODEL` tường minh (`gemini-3.8-flash`, có trong tài liệu là Stable) ở một nơi duy nhất và đồng bộ `.env.example` với compose.
 - Chạy lại contract test và bộ kiểm tra output, rồi một lần gọi live cho mỗi endpoint trước khi đổi model ở môi trường demo.
-- Gateway vô hiệu `ai_cache` theo `model_version`.
+- Gateway tách `ai_cache` giữa mock và live theo `model_version` (#52): kết quả mock không được dùng khi chạy live.
 
 ## 5. Quy trình release
 

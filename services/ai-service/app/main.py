@@ -1,23 +1,34 @@
 """App factory. Run with: uvicorn app.main:app --host 0.0.0.0 --port 8001"""
 
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import cache
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import schemas, security
+from app import logs, metrics, schemas, security
 from app.agents import ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
-from app.errors import AIErrorCode, AIServiceError, error_response, request_id_of
+from app.errors import (
+    AIErrorCode,
+    AIServiceError,
+    ErrorDetail,
+    error_response,
+    request_id_of,
+)
 from app.llm_client import LLMClient, RetryPolicy
 from app.llm_client.gemini import GeminiClient
 from app.llm_client.mock import MockLLMClient
 from app.llm_client.openrouter import OpenRouterClient
 
 log = logging.getLogger("algobloom.ai")
+
+# Must equal info.version in openapi.yaml (checked by tests/test_contract.py).
+CONTRACT_VERSION = "0.3.0"
 
 
 def _default_llm(settings: Settings) -> LLMClient:
@@ -61,13 +72,14 @@ def create_app(
     app = FastAPI(
         lifespan=lifespan,
         title="AlgoBloom AI Pedagogical Service",
-        version="0.1.0",
+        version=CONTRACT_VERSION,
         # The contract is services/ai-service/openapi.yaml; no generated docs on an internal port.
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
     )
     app.state.settings = settings
+    app.state.metrics = metrics.Metrics()
     app.state.problem_generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms)
     app.state.complexity_analyzer = ComplexityAnalyzer(
         llm, policy, settings.analyze_deadline_ms, review_hints=settings.hint_review
@@ -77,9 +89,24 @@ def create_app(
     async def _ai_error(request: Request, exc: AIServiceError) -> JSONResponse:
         return error_response(exc, request_id_of(request))
 
+    @app.exception_handler(StarletteHTTPException)
+    async def _routing_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        # Unknown path or wrong method: same envelope as every other error, not {"detail": ...}.
+        if exc.status_code == 405:
+            err = AIServiceError(AIErrorCode.METHOD_NOT_ALLOWED, "Method not allowed for this path.")
+        elif exc.status_code == 404:
+            err = AIServiceError(
+                AIErrorCode.NOT_FOUND, "No such endpoint.", [ErrorDetail("path", "is not an AI service endpoint")]
+            )
+        else:
+            log.warning("unexpected HTTPException %d request_id=%s", exc.status_code, request_id_of(request))
+            err = AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred.")
+        return error_response(err, request_id_of(request), extra_headers=dict(exc.headers or {}))
+
     @app.exception_handler(Exception)
     async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
-        log.exception("unhandled error request_id=%s", request_id_of(request))
+        rid = request_id_of(request)
+        log.exception("unhandled error request_id=%s", rid, extra={"request_id": rid})
         return error_response(
             AIServiceError(AIErrorCode.INTERNAL_ERROR, "An unexpected internal error occurred."),
             request_id_of(request),
@@ -96,7 +123,9 @@ def create_app(
 
 @cache
 def _app_from_env() -> FastAPI:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    # Read directly (not via Settings) so that a configuration error is itself logged in this format;
+    # Settings still validates the value, and app.preflight rejects a bad one before uvicorn starts.
+    logs.configure(os.environ.get("LOG_FORMAT", "json").lower())
     try:
         return create_app()
     except Exception:

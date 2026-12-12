@@ -46,6 +46,9 @@ class Settings(BaseSettings):
     # Raw request body cap, checked before JSON parsing (413 PAYLOAD_TOO_LARGE).
     max_body_bytes: int = Field(default=524_288, ge=1_024)
 
+    # LOG_FORMAT=json: one JSON object per line for a log tool; text: the older plain lines.
+    log_format: Literal["json", "text"] = "json"
+
     # Total per-request budget, retries included.
     analyze_deadline_ms: int = Field(default=45_000, ge=1_000)
     generate_deadline_ms: int = Field(default=300_000, ge=1_000)

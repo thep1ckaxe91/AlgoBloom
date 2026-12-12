@@ -101,7 +101,9 @@ def test_defaults_match_env_example():
     assert s.mock_ai is True
 
 
-def test_config_errors_do_not_echo_secrets():
+def test_config_errors_do_not_echo_secrets(monkeypatch):
+    for name in ("GEMINI_API_KEY", "OPENROUTER_API_KEY", "LLM_PROVIDER"):
+        monkeypatch.delenv(name, raising=False)  # a key in the shell would make the config valid
     with pytest.raises(ValidationError) as exc:
         Settings(internal_api_key="super-secret-internal", mock_ai=False, _env_file=None)
     assert "super-secret-internal" not in str(exc.value)
