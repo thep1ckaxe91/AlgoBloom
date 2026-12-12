@@ -45,7 +45,8 @@ def _pointer(*parts: str) -> str:
 
 def _response(path: str, status: int) -> tuple[dict, tuple[str, ...]]:
     """Return the (resolved) response object and its JSON pointer parts in the spec."""
-    parts = ("paths", path, "post" if path != "/health" else "get", "responses", str(status))
+    (method,) = SPEC["paths"][path]  # every path has exactly one operation
+    parts = ("paths", path, method, "responses", str(status))
     resp = SPEC
     for p in parts:
         resp = resp[p]
@@ -134,6 +135,12 @@ class _Raises:
 
     async def complete_json(self, request):
         raise self.exc
+
+
+def test_metrics_401_matches_spec(client):
+    r = client.get("/metrics")
+    assert r.status_code == 401
+    assert list(_validator_for("/metrics", 401).iter_errors(r.json())) == []
 
 
 def test_health_matches_spec(client):

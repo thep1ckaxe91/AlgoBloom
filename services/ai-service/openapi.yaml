@@ -29,7 +29,7 @@ tags:
   - name: Analysis
     description: Empirical Big-O diagnosis and Socratic hint
   - name: Ops
-    description: Liveness probe
+    description: Liveness probe and metrics
 
 paths:
   /health:
@@ -49,6 +49,28 @@ paths:
                 status: ok
                 service: algobloom-ai-service
                 mock_ai: true
+
+  /metrics:
+    get:
+      tags: [Ops]
+      summary: RED metrics in the Prometheus text format (API key required)
+      operationId: getMetrics
+      description: |
+        Request count by path, method and status; latency histogram by path; requests in flight.
+        Counts are per worker process. `/health` and `/metrics` are not counted; unknown paths share
+        the label `path="other"`.
+      responses:
+        '200':
+          description: Prometheus exposition format 0.0.4
+          content:
+            text/plain:
+              schema:
+                type: string
+              example: |
+                ai_http_requests_total{path="/internal/ai/analyze-complexity",method="POST",status="200"} 12
+                ai_http_requests_in_flight 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /internal/ai/generate-problem:
     post:

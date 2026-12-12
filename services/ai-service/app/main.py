@@ -10,7 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from app import logs, schemas, security
+from app import logs, metrics, schemas, security
 from app.agents import ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
 from app.errors import (
@@ -79,6 +79,7 @@ def create_app(
         openapi_url=None,
     )
     app.state.settings = settings
+    app.state.metrics = metrics.Metrics()
     app.state.problem_generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms)
     app.state.complexity_analyzer = ComplexityAnalyzer(
         llm, policy, settings.analyze_deadline_ms, review_hints=settings.hint_review
