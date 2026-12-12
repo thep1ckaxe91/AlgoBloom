@@ -35,6 +35,35 @@ Gateway gửi `X-Request-ID` thì có thể đối chiếu log hai bên theo id 
 | `502 INVALID_MODEL_OUTPUT` tăng đột biến | Model đổi hành vi (đổi phiên bản, bị chặn, hết token, gợi ý lộ lời giải) | `details[].field`/`reason` trong response; `model_version` | Ghim `GEMINI_MODEL`; nếu `MAX_TOKENS` thì tăng `GEMINI_MAX_OUTPUT_TOKENS`; nếu do `guards` thì xem lại prompt |
 | `413 PAYLOAD_TOO_LARGE` | Gateway gửi body > 512 KiB | Kích thước bài nộp | Gateway nên chặn input học sinh trước; chỉ tăng `MAX_BODY_BYTES` khi có lý do |
 
+## Đổi ngôn ngữ gợi ý và đề
+
+`HINT_LANGUAGE` đổi ngôn ngữ của nhận xét, gợi ý và câu hỏi dẫn dắt. `PROBLEM_LANGUAGE` đổi ngôn ngữ của đề sinh ra. Giá trị: `en` (mặc định, đã đánh giá) hoặc `vi`.
+
+1. Đặt biến trong `.env` của repo, ví dụ `HINT_LANGUAGE=vi`.
+2. Khởi động lại AI Service: `docker compose --profile full up -d ai-service`.
+3. Xoá cache AI của Gateway. Gateway tìm cache theo đề và mã băm của code, không theo ngôn ngữ, nên bài nộp cũ vẫn nhận gợi ý bằng ngôn ngữ cũ.
+
+    **CHÚ Ý:** Lệnh sau xoá toàn bộ kết quả phân tích đã lưu. Mỗi bài nộp sẽ gọi Gemini API lại một lần khi học sinh xin gợi ý.
+
+    ```bash
+    docker exec algobloom-postgres psql -U algobloom -d algobloom -c "DELETE FROM ai_cache;"
+    ```
+
+4. Kiểm tra: xin gợi ý cho một bài nộp. Log AI Service có dòng `ai-service ready ... hint_language=vi`.
+
+## Giới hạn tải và ngân sách gọi model
+
+- `MAX_CONCURRENT_REQUESTS` (mặc định 8): số request AI xử lý cùng lúc. Request thứ 9 nhận ngay `503 SERVICE_BUSY`, Gateway trả `429` cho trình duyệt.
+- `DAILY_LLM_CALL_BUDGET` (mặc định 0, tắt): số lần gọi Gemini API trong một ngày UTC. Retry, kiểm duyệt gợi ý và viết lại gợi ý đều tính. Một lần analyze có kiểm duyệt dùng 2 lần gọi, hoặc 4 nếu gợi ý phải viết lại (chưa tính retry).
+- Trước buổi demo: đặt `DAILY_LLM_CALL_BUDGET`, ví dụ 500, để chặn hoá đơn bất ngờ.
+- Theo dõi trên `/metrics`: `ai_llm_calls_today`, `ai_llm_daily_budget`, `ai_requests_rejected_total`.
+- Bộ đếm nằm trong process: khởi động lại container thì bộ đếm ngày về 0.
+
+| Dấu hiệu | Nguyên nhân | Xử lý |
+|---|---|---|
+| Nhiều `503 SERVICE_BUSY` | Quá nhiều học sinh xin gợi ý cùng lúc | Chờ; nếu Gemini còn quota thì tăng `MAX_CONCURRENT_REQUESTS` |
+| `503 DAILY_BUDGET_EXHAUSTED` | Hết ngân sách gọi model trong ngày | Chờ tới 0 giờ UTC (7 giờ sáng giờ Việt Nam), tăng ngân sách, hoặc bật `MOCK_AI=true` khi demo |
+
 ## Đổi key
 
 1. Tạo key mới (Gemini: trong AI Studio; key nội bộ: chuỗi ngẫu nhiên ≥ 32 ký tự).

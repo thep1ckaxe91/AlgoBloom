@@ -1,6 +1,6 @@
 # ADR cho API nội bộ của AI Service
 
-Ngày: 12/12/2026. Phạm vi: `services/ai-service` và hợp đồng `services/ai-service/openapi.yaml` (`0.3.0`). Các ADR chung của nhóm nằm trong `docs/adr-summary.md`. Tài liệu này chỉ ghi các quyết định của AI Service.
+Ngày: 12/12/2026. Phạm vi: `services/ai-service` và hợp đồng `services/ai-service/openapi.yaml` (`0.4.0`). Các ADR chung của nhóm nằm trong `docs/adr-summary.md`. Tài liệu này chỉ ghi các quyết định của AI Service.
 
 Mỗi ADR có: bối cảnh, quyết định, lý do, đánh đổi.
 
@@ -80,3 +80,24 @@ Mỗi ADR có: bối cảnh, quyết định, lý do, đánh đổi.
 **Lý do.** Chỉ cần 3 metric. Không thêm dependency, không đổi `uv.lock`. Nhãn `path` chỉ có 2 đường dẫn AI và `other`, nên số chuỗi thời gian có giới hạn.
 
 **Đánh đổi.** Số liệu tính theo từng process. Mặc định `WEB_CONCURRENCY=1` nên không sao. Khi chạy nhiều worker, cần chuyển sang `prometheus_client` ở chế độ multiprocess.
+
+## ADR-L7: Giới hạn tải và ngân sách nằm trong AI Service
+
+**Bối cảnh.** Gateway chưa giới hạn số lần phân tích của mỗi học sinh. Mỗi bản code khác nhau tạo một lần gọi Gemini API có tính phí.
+
+**Quyết định.** AI Service tự giới hạn bằng hai biến: `MAX_CONCURRENT_REQUESTS` (mặc định 8) và `DAILY_LLM_CALL_BUDGET` (mặc định tắt). Vượt giới hạn thì trả `503` kèm `Retry-After` và không gọi model.
+
+**Lý do.**
+- AI Service là nơi duy nhất biết số lần gọi model thật, kể cả retry và kiểm duyệt gợi ý.
+- Gateway đã đổi mọi `503` từ AI thành `429` kèm `Retry-After`. Không phải sửa Gateway.
+- Từ chối ngay tốt hơn xếp hàng: request xếp hàng vẫn tiêu deadline 45 s của học sinh.
+
+**Đánh đổi.** Đây là giới hạn chung cho cả hệ thống, không theo từng học sinh. Một học sinh gửi nhiều lần vẫn có thể dùng hết ngân sách của cả lớp. Giới hạn theo người dùng vẫn cần làm ở Gateway. Bộ đếm theo process và về 0 khi khởi động lại.
+
+## ADR-L8: Ngôn ngữ là cấu hình, không phải trường của request
+
+**Quyết định.** `HINT_LANGUAGE` và `PROBLEM_LANGUAGE` là biến môi trường. Request không có trường ngôn ngữ.
+
+**Lý do.** Cả lớp dùng một ngôn ngữ. Không phải đổi hợp đồng, Gateway và frontend không phải sửa. Mặc định `en` giữ nguyên prompt đã đánh giá ngày 30/11.
+
+**Đánh đổi.** Không chọn ngôn ngữ theo từng người dùng. Muốn vậy thì thêm trường tuỳ chọn `language` vào request (thay đổi không phá vỡ). Cache của Gateway không tách theo ngôn ngữ, nên đổi ngôn ngữ phải xoá `ai_cache` (`03-runbook.md`).

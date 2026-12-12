@@ -6,7 +6,7 @@ Ngày: 30/11/2026. Phạm vi: hợp đồng `services/ai-service/openapi.yaml` (
 
 | Đối tượng | Hiện tại | Nơi ghi |
 |---|---|---|
-| Hợp đồng HTTP nội bộ | `0.3.0` (field `info.version`; `CONTRACT_VERSION` trong code phải bằng số này). Lịch sử: `0.1.0-w12` → `0.2.0-w14` → `0.3.0` | `services/ai-service/openapi.yaml`, [`CHANGELOG.md`](../../../services/ai-service/CHANGELOG.md) |
+| Hợp đồng HTTP nội bộ | `0.4.0` (field `info.version`; `CONTRACT_VERSION` trong code phải bằng số này). Lịch sử: `0.1.0-w12` → `0.2.0-w14` → `0.3.0` → `0.4.0` | `services/ai-service/openapi.yaml`, [`CHANGELOG.md`](../../../services/ai-service/CHANGELOG.md) |
 | Schema request/response | Một bộ duy nhất, là nguồn sự thật | `services/ai-service/schemas/*.schema.json` |
 | Model | `GEMINI_MODEL` (mặc định `gemini-3.8-flash`) | biến môi trường; trả về trong `model_version` của mỗi response |
 | Prompt | Theo commit | `app/agents/prompts.py` |
