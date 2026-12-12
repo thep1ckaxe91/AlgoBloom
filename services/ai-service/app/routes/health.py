@@ -14,4 +14,5 @@ async def health(request: Request) -> dict[str, object]:
 @router.get("/metrics")
 async def get_metrics(request: Request) -> Response:
     # Needs X-Internal-API-Key like /internal/ai/*: only the internal scraper should read it.
-    return Response(request.app.state.metrics.render(), media_type=metrics.CONTENT_TYPE)
+    text = request.app.state.metrics.render() + request.app.state.limits.render()
+    return Response(text, media_type=metrics.CONTENT_TYPE)

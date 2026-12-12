@@ -304,6 +304,8 @@ components:
         - UPSTREAM_RATE_LIMITED
         - UPSTREAM_UNAVAILABLE
         - UPSTREAM_TIMEOUT
+        - SERVICE_BUSY
+        - DAILY_BUDGET_EXHAUSTED
         - INVALID_MODEL_OUTPUT
         - INTERNAL_ERROR
 
@@ -431,7 +433,11 @@ components:
               request_id: req-9a8b7c6d-2005
               retryable: true
     UpstreamUnavailable:
-      description: Provider kept returning 429 or transient 5xx (or connection errors) until `MAX_RETRIES` or the deadline was exhausted
+      description: |
+        Provider kept returning 429 or transient 5xx (or connection errors) until `MAX_RETRIES` or the
+        deadline was exhausted; or a capacity limit refused the request without calling the provider:
+        `SERVICE_BUSY` (`MAX_CONCURRENT_REQUESTS` reached, `Retry-After: 5`) or
+        `DAILY_BUDGET_EXHAUSTED` (`DAILY_LLM_CALL_BUDGET` used up, `Retry-After` until midnight UTC).
       headers:
         Retry-After:
           $ref: '#/components/headers/RetryAfter'
@@ -459,6 +465,24 @@ components:
                   message: Model provider unavailable after 3 retries.
                   details: []
                   request_id: req-9a8b7c6d-2007
+                  retryable: true
+            busy:
+              summary: Too many AI requests at once
+              value:
+                error:
+                  code: SERVICE_BUSY
+                  message: Too many AI requests are running; try again shortly.
+                  details: []
+                  request_id: req-9a8b7c6d-2008
+                  retryable: true
+            budgetExhausted:
+              summary: Daily model call budget used up
+              value:
+                error:
+                  code: DAILY_BUDGET_EXHAUSTED
+                  message: Today's model call budget is used up.
+                  details: []
+                  request_id: req-9a8b7c6d-2009
                   retryable: true
     UpstreamTimeout:
       description: Total request deadline reached before the provider answered

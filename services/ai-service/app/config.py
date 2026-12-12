@@ -46,6 +46,11 @@ class Settings(BaseSettings):
     # Raw request body cap, checked before JSON parsing (413 PAYLOAD_TOO_LARGE).
     max_body_bytes: int = Field(default=524_288, ge=1_024)
 
+    # Capacity limits (app/limits.py); 0 disables. Each extra request gets 503 at once.
+    max_concurrent_requests: int = Field(default=8, ge=0)
+    # Provider calls per UTC day, retries and hint reviews included (each is billed).
+    daily_llm_call_budget: int = Field(default=0, ge=0)
+
     # Language of the text students and teachers read. en = the evaluated default.
     # HINT_LANGUAGE: analyze feedback (summary, hint, questions); PROBLEM_LANGUAGE: generated statements.
     hint_language: Literal["en", "vi"] = "en"

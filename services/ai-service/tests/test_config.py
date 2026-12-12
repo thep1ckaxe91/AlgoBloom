@@ -26,7 +26,7 @@ def test_live_mode_wires_all_gemini_settings(no_network):
                  gemini_base_url="https://proxy.example.internal/", gemini_thinking_level="LOW",
                  gemini_max_output_tokens=4096, _env_file=None)
     app = create_app(s)
-    gen = app.state.problem_generator.llm
+    gen = app.state.problem_generator.llm.inner  # unwrap BudgetedLLM
     assert isinstance(gen, GeminiClient) and gen.model_version == "gemini-3.6-flash"
     assert str(gen._client.base_url) == "https://proxy.example.internal"
     cfg = gen.build_body(LLMRequest(task="t", system="s", user="u"))["generationConfig"]

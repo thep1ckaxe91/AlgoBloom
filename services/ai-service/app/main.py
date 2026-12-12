@@ -20,6 +20,7 @@ from app.errors import (
     error_response,
     request_id_of,
 )
+from app.limits import BudgetedLLM, Limits
 from app.llm_client import LLMClient, RetryPolicy
 from app.llm_client.gemini import GeminiClient
 from app.llm_client.mock import MockLLMClient
@@ -80,11 +81,13 @@ def create_app(
     )
     app.state.settings = settings
     app.state.metrics = metrics.Metrics()
+    app.state.limits = limits = Limits(settings.max_concurrent_requests, settings.daily_llm_call_budget)
+    agent_llm = BudgetedLLM(llm, limits)  # every provider call is counted, budget or not
     app.state.problem_generator = ProblemGenerator(
-        llm, policy, settings.generate_deadline_ms, language=settings.problem_language
+        agent_llm, policy, settings.generate_deadline_ms, language=settings.problem_language
     )
     app.state.complexity_analyzer = ComplexityAnalyzer(
-        llm,
+        agent_llm,
         policy,
         settings.analyze_deadline_ms,
         review_hints=settings.hint_review,
