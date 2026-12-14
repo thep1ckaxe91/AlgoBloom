@@ -4,6 +4,19 @@ Contract: `openapi.yaml` (`info.version`) and `schemas/*.schema.json`. Only cons
 Rules: [docs/long/t15/02-lifecycle-va-versioning.md](../../docs/long/t15/02-lifecycle-va-versioning.md), section 2.
 Minor = additive, Gateway needs no change. Major = breaking, needs a migration plan.
 
+## 0.5.0 (2026-12-14)
+
+Additive. Gateway needs no change; the new parts are optional. Tag `Research` in `openapi.yaml`.
+Each one passed a threshold fixed before its run (`docs/long/research/00-protocol.md`).
+
+- Added `POST /internal/ai/adversarial-solutions` (R2): one wrong, one slow and one independent
+  correct C++ program for a problem. The caller runs them on the problem's tests.
+- Added `POST /internal/ai/coverage-report` (R1): (tag, difficulty band) grid of the problem bank
+  and the largest gaps. No model call, so no concurrency slot and no provider budget.
+- Added optional `revision` to the `generate-problem` request (R3): the previous problem and the
+  failed checks; one model call returns a corrected problem. `attempt` is 1 or 2.
+- `/metrics` labels the two new paths.
+
 ## 0.4.0 (2026-12-12)
 
 Additive. Gateway needs no change: it already turns any AI 503 into a public 429 with Retry-After.

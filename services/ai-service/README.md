@@ -31,10 +31,16 @@ Response examples there are labelled mock fixtures (`model_version: mock-fixture
 - **Response Schema (`200 OK`):** `schemas/analyze-complexity.response.schema.json`
   - Combines student `source_code` + empirical `subtask_timings[]` + `target_complexity` to diagnose `detected_complexity`, explain the TLE cliff (`bottleneck_summary`), and provide a non-spoiler `socratic_hint` + `guiding_questions[]`.
 
-### 3. `GET /health`
+### 3. Research endpoints (contract 0.5.0, optional)
+- `POST /internal/ai/adversarial-solutions`: one wrong, one slow and one independent correct C++ program for a problem; the caller runs them on the tests (`quality_score` = share of valid adversarial programs the tests reject).
+- `POST /internal/ai/coverage-report`: (tag, difficulty band) gaps of the problem bank; no model call.
+- `generate-problem` with `revision`: send back a problem that failed verification with the failed checks.
+- Protocol and results: [`docs/long/research/`](../../docs/long/research/).
+
+### 4. `GET /health`
 - No API key. Returns `200 OK` `{ "status": "ok", "service": "algobloom-ai-service", "mock_ai": true|false }`.
 
-### 4. `GET /metrics` (contract 0.3.0)
+### 5. `GET /metrics` (contract 0.3.0)
 - Needs the API key. Prometheus text format: `ai_http_requests_total{path,method,status}`, `ai_http_request_duration_seconds` (histogram by path), `ai_http_requests_in_flight`. Per worker process. SLOs that use these metrics: `docs/long/t15/03-runbook.md`.
 
 Logs are one JSON object per line (`LOG_FORMAT=json`, default; `text` for plain lines). `HINT_LANGUAGE` / `PROBLEM_LANGUAGE` (`en` default in the service, `vi` in `docker-compose.yml`) set the language of hints and generated statements; results for `vi` are in `evaluation/results/2026-12-12-*`; after a switch, clear Gateway `ai_cache`, which is keyed by problem and code hash only. `MAX_CONCURRENT_REQUESTS` and `DAILY_LLM_CALL_BUDGET` protect the model quota (`app/limits.py`). Changes to the contract: [CHANGELOG.md](CHANGELOG.md). Design decisions: [docs/long/t15/08-adr-api-noi-bo.md](../../docs/long/t15/08-adr-api-noi-bo.md).
