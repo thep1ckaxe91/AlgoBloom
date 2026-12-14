@@ -4,9 +4,13 @@ Protocol and pass thresholds: docs/long/research/00-protocol.md (fixed before th
 Uses the 10 problems that passed every check on 12/12; model-written programs run only in the
 Docker sandbox.
 
+R7 (extreme tests) and R8 (natural failures): docs/long/research/02-protocol-bo-sung.md.
+
 Usage (from services/ai-service, live provider settings in the environment):
     uv run python -m evaluation.research_live adversarial
     uv run python -m evaluation.research_live revise
+    uv run python -m evaluation.research_live extreme
+    uv run python -m evaluation.research_live natural
 """
 
 import argparse
@@ -32,6 +36,8 @@ from evaluation.run import _error, git_state
 HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "results" / "2026-12-12-google_gemini-3.8-flash-2" / "generate.jsonl"
 REQUESTS = HERE / "generate" / "requests.json"
+HARD_REQUESTS = HERE / "generate" / "requests-hard.json"
+MAX_REVISIONS = 2
 FAULTS = ("sample_output", "tier_time_limit", "reference_compile")
 CONCURRENCY = 3
 
@@ -225,6 +231,130 @@ def summarize_revise(records: list[dict]) -> dict:
     return res
 
 
+# ---------- R7: extreme tests, R8: natural failures ----------
+
+def _requests(path: Path) -> list[tuple[str, dict]]:
+    return [(r["id"], r["request"]) for r in json.loads(path.read_text(encoding="utf-8")) if not r.get("probe")]
+
+
+def _passes(result: dict) -> bool:
+    return all(result.get(c) for c in checks.CHECKS)
+
+
+async def extreme(llm, settings: Settings, out: Path) -> dict:
+    """Generate the 10 standard requests with the current prompt, then R2 on those that pass."""
+    policy = RetryPolicy(max_retries=settings.max_retries, base_backoff_ms=settings.base_backoff_ms)
+    generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms, language=settings.problem_language)
+    adversary = AdversarialSolver(llm, policy, settings.generate_deadline_ms)
+    sem = asyncio.Semaphore(CONCURRENCY)
+    records: list[dict] = []
+
+    async def one(pid: str, request: dict) -> None:
+        async with sem:
+            rec: dict[str, Any] = {"id": pid}
+            try:
+                problem = await generator.run(request)
+                result = await asyncio.to_thread(checks.check_problem, problem, request, sandbox.DockerRunner)
+                rec |= {"checks": {c: result[c] for c in checks.CHECKS}, "notes": result.get("notes", {}),
+                        "passes_checks": _passes(result), "problem": problem}
+                if rec["passes_checks"]:
+                    answer = await adversary.run(problem, request["time_limit_ms"])
+                    rec["solutions"] = await asyncio.to_thread(run_programs, problem, request, answer["solutions"])
+                    rec["code"] = answer["solutions"]
+                rec["outcome"] = "ok"
+            except Exception as exc:  # recorded per request
+                rec |= {"outcome": _error(exc)["code"], "error": _error(exc), "passes_checks": False}
+            records.append(rec)
+            _append(out / "extreme.jsonl", rec)
+            print(f"extreme {pid:32} {rec['outcome']} checks={rec.get('passes_checks')}", flush=True)
+
+    await asyncio.gather(*(one(pid, req) for pid, req in _requests(REQUESTS)))
+    return summarize_extreme(records)
+
+
+def summarize_extreme(records: list[dict]) -> dict:
+    checked = [r for r in records if r.get("solutions") is not None]
+    adv = summarize_adversarial([{"outcome": "ok", "solutions": r["solutions"]} for r in checked])
+    wrong_valid = [s for r in checked for s in r["solutions"]
+                   if s["kind"] == "wrong" and s.get("compiles") and s.get("passes_samples")]
+    correct_ok = sum(any(s["kind"] == "correct" and s.get("compiles") and s.get("passes_samples")
+                         and not s.get("killed") for s in r["solutions"]) for r in checked)
+    res = {
+        "requests": len(records),
+        "passes_checks": scoring.rate(sum(bool(r.get("passes_checks")) for r in records), len(records)),
+        "adversarial_runs": len(checked),
+        "wrong_killed": scoring.rate(sum(s["killed"] for s in wrong_valid), len(wrong_valid)),
+        "correct_passes_all": scoring.rate(correct_ok, len(checked)),
+        "adversarial": adv,
+        "baseline_r2_wrong_killed": "6/9 (2026-12-14-research-adversarial)",
+    }
+    res["pass"] = {
+        "passes all 7 checks >= 9/10": sum(bool(r.get("passes_checks")) for r in records) >= 9,
+        "valid wrong programs killed >= 85%": (res["wrong_killed"]["pct"] or 0) >= 85,
+        "correct control passes all tests >= 80% of runs": (res["correct_passes_all"]["pct"] or 0) >= 80,
+    }
+    return res
+
+
+async def natural(llm, settings: Settings, out: Path) -> dict:
+    """Hard requests; revise natural check failures up to MAX_REVISIONS times."""
+    generator = ProblemGenerator(llm, RetryPolicy(max_retries=settings.max_retries,
+                                                  base_backoff_ms=settings.base_backoff_ms),
+                                 settings.generate_deadline_ms, language=settings.problem_language)
+    sem = asyncio.Semaphore(CONCURRENCY)
+    records: list[dict] = []
+
+    async def one(pid: str, request: dict) -> None:
+        async with sem:
+            rec: dict[str, Any] = {"id": pid, "attempts": []}
+            try:
+                problem = await generator.run(request)
+                result = await asyncio.to_thread(checks.check_problem, problem, request, sandbox.DockerRunner)
+                rec |= {"outcome": "ok", "failed_first": [f["check"] for f in failing(result)],
+                        "notes_first": result.get("notes", {})}
+                attempt = 0
+                while not _passes(result) and attempt < MAX_REVISIONS:
+                    attempt += 1
+                    try:
+                        problem = await generator.revise(request, problem, failing(result))
+                    except Exception as exc:  # a failed revision call ends the loop
+                        rec["attempts"].append({"attempt": attempt, "error": _error(exc)})
+                        break
+                    result = await asyncio.to_thread(checks.check_problem, problem, request, sandbox.DockerRunner)
+                    rec["attempts"].append({"attempt": attempt, "failed": [f["check"] for f in failing(result)],
+                                            "notes": result.get("notes", {})})
+                rec["passes_final"] = _passes(result)
+                rec["problem"] = problem
+            except Exception as exc:  # generate itself failed: nothing to revise
+                rec |= {"outcome": _error(exc)["code"], "error": _error(exc)}
+            records.append(rec)
+            _append(out / "natural.jsonl", rec)
+            print(f"natural {pid:32} {rec['outcome']} first={rec.get('failed_first')} "
+                  f"revisions={len(rec['attempts'])} final={rec.get('passes_final')}", flush=True)
+
+    await asyncio.gather(*(one(pid, req) for pid, req in _requests(HARD_REQUESTS)))
+    return summarize_natural(records)
+
+
+def summarize_natural(records: list[dict]) -> dict:
+    answered = [r for r in records if r["outcome"] == "ok"]
+    failed = [r for r in answered if r["failed_first"]]
+    fixed = [r for r in failed if r.get("passes_final")]
+    res = {
+        "requests": len(records),
+        "not_revisable": {r["id"]: r["outcome"] for r in records if r["outcome"] != "ok"},
+        "passed_first_time": len(answered) - len(failed),
+        "natural_failures": len(failed),
+        "fixed_within_2": scoring.rate(len(fixed), len(failed)),
+        "fixed_on_attempt": {a: sum(len(r["attempts"]) == a for r in fixed) for a in (1, 2)},
+    }
+    if len(failed) < 3:
+        res["verdict"] = "INCONCLUSIVE (fewer than 3 natural failures)"
+    else:
+        res["verdict"] = "PASS" if 2 * len(fixed) >= len(failed) else "FAIL"
+    return res
+
+
 # ---------- shared ----------
 
 def _append(path: Path, rec: dict) -> None:
@@ -246,7 +376,8 @@ async def main_async(task: str, out_base: Path) -> int:
                   "started_utc": datetime.now(UTC).isoformat(timespec="seconds"), "source": SOURCE.parent.name,
                   "concurrency": CONCURRENCY}
     try:
-        summary = await (adversarial if task == "adversarial" else revise)(llm, settings, out)
+        tasks = {"adversarial": adversarial, "revise": revise, "extreme": extreme, "natural": natural}
+        summary = await tasks[task](llm, settings, out)
     finally:
         if hasattr(llm, "aclose"):
             await llm.aclose()
@@ -259,8 +390,8 @@ async def main_async(task: str, out_base: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Live research experiments R2/R3")
-    parser.add_argument("task", choices=("adversarial", "revise"))
+    parser = argparse.ArgumentParser(description="Live research experiments R2, R3, R7, R8")
+    parser.add_argument("task", choices=("adversarial", "revise", "extreme", "natural"))
     parser.add_argument("--out", default=str(HERE / "results"))
     args = parser.parse_args(argv)
     return asyncio.run(main_async(args.task, Path(args.out)))

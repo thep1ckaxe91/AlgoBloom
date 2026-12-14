@@ -139,3 +139,31 @@ def test_generate_revision_is_validated(make_client, overrides, field):
     assert r.status_code == 422
     assert field in {d["field"] for d in r.json()["error"]["details"]}
     assert llm.requests == []
+
+
+# --- R7 / R8 summaries ---------------------------------------------------------------------------
+def test_generate_prompt_asks_for_extreme_tests_on_even_seeds():
+    assert "When seed is even" in prompts.generate_system("en")
+    assert "When seed is even" in prompts.generate_system("vi")
+
+
+def test_summarize_extreme_thresholds():
+    sols = [_sol("wrong", killed=True), _sol("slow", killed=True, tle=True), _sol("correct")]
+    records = [{"outcome": "ok", "passes_checks": True, "solutions": sols}] * 9
+    records += [{"outcome": "ok", "passes_checks": False}]
+    res = research_live.summarize_extreme(records)
+    assert res["passes_checks"]["count"] == 9 and res["adversarial_runs"] == 9
+    assert res["wrong_killed"]["pct"] == 100.0
+    assert all(res["pass"].values())
+
+
+def test_summarize_natural_needs_three_failures():
+    ok = {"outcome": "ok", "failed_first": [], "attempts": [], "passes_final": True}
+    bad_fixed = {"outcome": "ok", "failed_first": ["samples_match"], "attempts": [{"attempt": 1}],
+                 "passes_final": True}
+    bad_left = {"outcome": "ok", "failed_first": ["samples_match"], "attempts": [{}, {}], "passes_final": False}
+    two = research_live.summarize_natural([ok, bad_fixed, bad_left, {"id": "x", "outcome": "INVALID_MODEL_OUTPUT"}])
+    assert two["verdict"].startswith("INCONCLUSIVE") and two["not_revisable"] == {"x": "INVALID_MODEL_OUTPUT"}
+    three = research_live.summarize_natural([bad_fixed, bad_fixed, bad_left])
+    assert three["verdict"] == "PASS" and three["fixed_on_attempt"] == {1: 2, 2: 0}
+    assert research_live.summarize_natural([bad_left, bad_left, bad_fixed])["verdict"] == "FAIL"
