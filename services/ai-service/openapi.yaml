@@ -30,6 +30,8 @@ tags:
     description: Empirical Big-O diagnosis and Socratic hint
   - name: Ops
     description: Liveness probe and metrics
+  - name: Research
+    description: Research features (#16-#19); additive, Gateway may ignore them
 
 paths:
   /health:
@@ -234,6 +236,116 @@ paths:
                 guiding_questions:
                   - What work does the inner loop over j repeat that earlier iterations already did?
                   - Over the whole run, how many times is each earlier element compared, and does each comparison tell you something new?
+                model_version: mock-fixture-v1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/InvalidModelOutput'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /internal/ai/adversarial-solutions:
+    post:
+      tags: [Research]
+      summary: Wrong, slow and independent correct programs for a problem (test-strength check)
+      description: |
+        Research feature (#17, protocol R2 in `docs/long/research/00-protocol.md`). Returns one
+        plausible wrong program (expected `WA`), one correct but slower program (expected `TLE` at
+        the largest tier) and one correct program written from the statement only. The model never
+        sees `reference_solution_cpp` or `generator_code`.
+
+        The AI Service does not run the programs. The caller (Judge verification) runs them on the
+        problem's tests in the sandbox:
+        - `quality_score` = share of valid adversarial programs (compile and pass every sample)
+          that the tests reject. A surviving wrong program points at missing tests.
+        - The correct program must pass every test; if it disagrees with the reference, send the
+          problem to human review instead of publishing it.
+
+        Live result (14/12, 10 problems): 19/20 adversarial programs valid, 15/19 rejected by the
+        tests; the independent correct program passed every test on 10/10 problems.
+      operationId: adversarialSolutions
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/adversarial-solutions.request.schema.json'
+            example:
+              problem:
+                title: Trimming the Garden
+                statement_md: 'A row of N plants has heights h_1, h_2, ..., h_N. You may remove any plants you like.
+              
+                  After removal, the remaining plants (in their original order) must have strictly
+              
+                  increasing heights. Find the minimum number of plants to remove.
+              
+                  '
+                input_format_md: 'The first line contains N. The second line contains N integers h_1 ... h_N.
+              
+                  '
+                output_format_md: Print one integer, the minimum number of removed plants.
+                constraints_md: '1 <= N <= 100000, 1 <= h_i <= 10^9.
+              
+                  '
+                target_complexity: O(N log N)
+                sample_cases:
+                - input: '6
+              
+                    3 1 4 1 5 9
+              
+                    '
+                  output: '2
+              
+                    '
+                  explanation: Keep 1 4 5 9 (or 3 4 5 9); two plants are removed.
+                - input: '5
+              
+                    5 4 3 2 1
+              
+                    '
+                  output: '4
+              
+                    '
+              time_limit_ms: 2000
+      responses:
+        '200':
+          description: Three programs that passed schema validation (one of each kind)
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/adversarial-solutions.response.schema.json'
+              example:
+                solutions:
+                - kind: wrong
+                  explanation: Keeps equal heights (non-decreasing instead of strictly increasing); fails when two plants
+                    have the same height, e.g. 2 / 1 1.
+                  code_cpp: "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long\
+                    \ long> tails;\n    for (int i = 0; i < n; ++i) {\n        long long x; cin >> x;\n        auto it\
+                    \ = upper_bound(tails.begin(), tails.end(), x);\n        if (it == tails.end()) tails.push_back(x);\
+                    \ else *it = x;\n    }\n    cout << n - (long long)tails.size() << \"\\n\";\n}\n"
+                - kind: slow
+                  explanation: Quadratic DP over all earlier plants, O(N^2); too slow for N = 100000.
+                  code_cpp: "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long\
+                    \ long> h(n);\n    for (auto &x : h) cin >> x;\n    vector<int> dp(n, 1);\n    int best = 0;\n   \
+                    \ for (int i = 0; i < n; ++i) {\n        for (int j = 0; j < i; ++j)\n            if (h[j] < h[i])\
+                    \ dp[i] = max(dp[i], dp[j] + 1);\n        best = max(best, dp[i]);\n    }\n    cout << n - best <<\
+                    \ \"\\n\";\n}\n"
+                - kind: correct
+                  explanation: Smallest possible last height for each kept length, updated by binary search, O(N log N).
+                  code_cpp: "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long\
+                    \ long> best;\n    for (int i = 0; i < n; ++i) {\n        long long h; cin >> h;\n        size_t k\
+                    \ = lower_bound(best.begin(), best.end(), h) - best.begin();\n        if (k == best.size()) best.push_back(h);\
+                    \ else best[k] = h;\n    }\n    cout << n - (long long)best.size() << \"\\n\";\n}\n"
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'

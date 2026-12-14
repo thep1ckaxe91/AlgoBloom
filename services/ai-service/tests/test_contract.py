@@ -19,7 +19,7 @@ from referencing.jsonschema import DRAFT202012
 from app.errors import _ERROR_TABLE, ROUTING_CODES, AIErrorCode
 from app.llm_client import ProviderError
 from app.llm_client.mock import MockLLMClient, _fixture
-from tests.conftest import ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
+from tests.conftest import ADVERSARIAL_REQUEST, ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC_PATH = ROOT / "openapi.yaml"
@@ -27,6 +27,7 @@ SPEC = yaml.safe_load(SPEC_PATH.read_text(encoding="utf-8"))
 SPEC_URI = "file:///ai-service/openapi.yaml"
 GENERATE = "/internal/ai/generate-problem"
 ANALYZE = "/internal/ai/analyze-complexity"
+ADVERSARIAL = "/internal/ai/adversarial-solutions"
 
 
 def _registry() -> Registry:
@@ -90,7 +91,7 @@ def test_error_codes_match_spec_enum():
     assert {c.value for c in AIErrorCode} == set(SPEC["components"]["schemas"]["AIErrorCode"]["enum"])
 
 
-@pytest.mark.parametrize("path", [GENERATE, ANALYZE])
+@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL])
 def test_every_error_status_is_declared(path):
     declared = set(SPEC["paths"][path]["post"]["responses"])
     used = {str(status) for code, (status, _) in _ERROR_TABLE.items()
@@ -147,12 +148,13 @@ def test_health_matches_spec(client):
     _assert_matches_spec("/health", client.get("/health"))
 
 
-@pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST)])
+@pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST),
+                                           (ADVERSARIAL, ADVERSARIAL_REQUEST)])
 def test_200_matches_spec(client, path, body):
     _assert_matches_spec(path, client.post(path, headers=AUTH, json=body))
 
 
-@pytest.mark.parametrize("path", [GENERATE, ANALYZE])
+@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL])
 def test_4xx_match_spec(make_client, path):
     c = make_client(max_body_bytes=2048)
     _assert_matches_spec(path, c.post(path, json={}))  # 401
@@ -169,7 +171,8 @@ def test_4xx_match_spec(make_client, path):
         (_Raises(RuntimeError("boom")), 500),
     ],
 )
-@pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST)])
+@pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST),
+                                           (ADVERSARIAL, ADVERSARIAL_REQUEST)])
 def test_5xx_match_spec(make_client, policy, llm, status, path, body):
     r = make_client(llm=llm, policy=policy).post(path, headers=AUTH, json=body)
     assert r.status_code == status
@@ -189,7 +192,8 @@ def test_mock_fixtures_are_the_spec_examples():
     """MOCK_AI output equals the Prism mock, so Gateway can switch between them."""
     assert MockLLMClient.model_version == SPEC["paths"][GENERATE]["post"]["responses"]["200"]["content"][
         "application/json"]["example"]["model_version"]
-    for task, path in (("generate_problem", GENERATE), ("analyze_complexity", ANALYZE)):
+    for task, path in (("generate_problem", GENERATE), ("analyze_complexity", ANALYZE),
+                       ("adversarial_solutions", ADVERSARIAL)):
         example = SPEC["paths"][path]["post"]["responses"]["200"]["content"]["application/json"]["example"]
         fixture = json.loads(_fixture(task))
         assert fixture == {k: v for k, v in example.items() if k in fixture}

@@ -22,6 +22,7 @@ GENERATE_REQUEST = "generate-problem.request"
 GENERATE_RESPONSE = "generate-problem.response"
 ANALYZE_REQUEST = "analyze-complexity.request"
 ANALYZE_RESPONSE = "analyze-complexity.response"
+ADVERSARIAL_REQUEST = "adversarial-solutions.request"
 ADVERSARIAL_RESPONSE = "adversarial-solutions.response"
 
 TIER_MAX_N = (100, 1_000, 10_000, 100_000)
@@ -97,5 +98,6 @@ def adversarial_business_rules(response: dict[str, Any]) -> list[ErrorDetail]:
 
 def preload() -> None:
     """Fail fast at startup if a schema file is missing or invalid."""
-    for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE, ADVERSARIAL_RESPONSE):
+    for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE, ADVERSARIAL_REQUEST,
+                 ADVERSARIAL_RESPONSE):
         _validator(name)

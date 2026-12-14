@@ -76,3 +76,10 @@ async def analyze_complexity(request: Request) -> JSONResponse:
     async with request.app.state.limits.slot():
         body = await _validated_body(request, schemas.ANALYZE_REQUEST)
         return JSONResponse(await request.app.state.complexity_analyzer.run(body))
+
+
+@router.post("/adversarial-solutions")
+async def adversarial_solutions(request: Request) -> JSONResponse:
+    async with request.app.state.limits.slot():
+        body = await _validated_body(request, schemas.ADVERSARIAL_REQUEST)
+        return JSONResponse(await request.app.state.adversarial_solver.run(body["problem"], body["time_limit_ms"]))

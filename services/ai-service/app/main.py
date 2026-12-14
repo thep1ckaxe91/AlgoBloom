@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import logs, metrics, schemas, security
-from app.agents import ComplexityAnalyzer, ProblemGenerator
+from app.agents import AdversarialSolver, ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
 from app.errors import (
     AIErrorCode,
@@ -93,6 +93,8 @@ def create_app(
         review_hints=settings.hint_review,
         language=settings.hint_language,
     )
+    # Same deadline as generate: three full programs per answer.
+    app.state.adversarial_solver = AdversarialSolver(agent_llm, policy, settings.generate_deadline_ms)
 
     @app.exception_handler(AIServiceError)
     async def _ai_error(request: Request, exc: AIServiceError) -> JSONResponse:

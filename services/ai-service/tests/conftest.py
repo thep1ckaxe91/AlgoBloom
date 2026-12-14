@@ -18,6 +18,19 @@ GENERATE_REQUEST = {
     "student_weakness_context": {"weak_tags": ["dp"], "recommended_difficulty": 1600},
 }
 
+ADVERSARIAL_REQUEST = {
+    "problem": {
+        "title": "Trimming the Garden",
+        "statement_md": "Remove the fewest plants so the remaining heights strictly increase.",
+        "input_format_md": "N, then N heights.",
+        "output_format_md": "The minimum number of plants to remove.",
+        "constraints_md": "1 <= N <= 100000",
+        "target_complexity": "O(N log N)",
+        "sample_cases": [{"input": "6\n3 1 4 1 5 9\n", "output": "2\n"}],
+    },
+    "time_limit_ms": 2000,
+}
+
 ANALYZE_REQUEST = {
     "problem_title": "Longest Increasing Subsequence",
     "target_complexity": "O(N log N)",
