@@ -1,6 +1,6 @@
 # Tài liệu T15 của Long — Final Defense giai đoạn 2
 
-Ngày: 01/12/2026, cập nhật 12/12 theo `main` `8c4b07a` (PR #26, #59). Số đo tải chỉ dùng mock (`MOCK_AI=true`); độ trễ khi gọi model thật xem `04-performance.md` mục 5.
+Ngày: 01/12/2026, cập nhật 14/12 theo `main` `0a4de59` (PR #26, #61, #59). Số đo tải chỉ dùng mock (`MOCK_AI=true`); độ trễ khi gọi model thật xem `04-performance.md` mục 5.
 
 Cột cuối là mục trong hướng dẫn báo cáo Tuần 15: A.1 kiểm thử và hiệu năng, A.2 security review, A.3 vòng đời API, A.4 API as a product, A.5 tổng kết và đóng góp cá nhân.
 
