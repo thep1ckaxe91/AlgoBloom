@@ -69,7 +69,14 @@ async def _validated_body(request: Request, schema_name: str) -> dict[str, Any]:
 async def generate_problem(request: Request) -> JSONResponse:
     async with request.app.state.limits.slot():  # before reading the body: shed load early
         body = await _validated_body(request, schemas.GENERATE_REQUEST)
-        return JSONResponse(await request.app.state.problem_generator.run(body))
+        generator = request.app.state.problem_generator
+        if (revision := body.pop("revision", None)) is None:
+            return JSONResponse(await generator.run(body))
+        previous = revision["previous_problem"]
+        if details := schemas.validate(schemas.GENERATE_RESPONSE, previous):
+            details = [ErrorDetail(f"revision.previous_problem.{d.field}", d.reason) for d in details]
+            raise AIServiceError(AIErrorCode.VALIDATION_ERROR, "Request body failed schema validation.", details)
+        return JSONResponse(await generator.revise(body, previous, revision["failures"]))
 
 
 @router.post("/analyze-complexity")
