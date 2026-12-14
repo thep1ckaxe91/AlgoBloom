@@ -28,6 +28,7 @@ SPEC_URI = "file:///ai-service/openapi.yaml"
 GENERATE = "/internal/ai/generate-problem"
 ANALYZE = "/internal/ai/analyze-complexity"
 ADVERSARIAL = "/internal/ai/adversarial-solutions"
+COVERAGE = "/internal/ai/coverage-report"
 
 
 def _registry() -> Registry:
@@ -154,7 +155,16 @@ def test_200_matches_spec(client, path, body):
     _assert_matches_spec(path, client.post(path, headers=AUTH, json=body))
 
 
-@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL])
+def test_coverage_returns_the_spec_example(make_client):
+    """No model involved: the documented example is exactly what the service computes."""
+    op = SPEC["paths"][COVERAGE]["post"]
+    example = op["requestBody"]["content"]["application/json"]["example"]
+    r = make_client(llm=FixedLLM("unused")).post(COVERAGE, headers=AUTH, json=example)
+    _assert_matches_spec(COVERAGE, r)
+    assert r.json() == op["responses"]["200"]["content"]["application/json"]["example"]
+
+
+@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL, COVERAGE])
 def test_4xx_match_spec(make_client, path):
     c = make_client(max_body_bytes=2048)
     _assert_matches_spec(path, c.post(path, json={}))  # 401

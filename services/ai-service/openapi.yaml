@@ -362,6 +362,191 @@ paths:
         '504':
           $ref: '#/components/responses/UpstreamTimeout'
 
+  /internal/ai/coverage-report:
+    post:
+      tags: [Research]
+      summary: Which (tag, difficulty band) cells of the problem bank are short of problems
+      description: |
+        Research feature (#17, protocol R1). No model call and no provider budget: the service
+        counts the bank that Gateway sends. Each problem `id` counts once, at its highest `version`;
+        `published: false` is skipped. A problem with several tags counts in each tag's cell.
+        Bands: 800-1199, 1200-1599, 1600-1999, 2000-2399, 2400+. Gaps are sorted by deficit, so
+        the first gap is the best next `generate-problem` request (`tags`, `difficulty`).
+      operationId: coverageReport
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/coverage-report.request.schema.json'
+            example:
+              problems:
+              - id: p-101
+                version: 2
+                tags:
+                - dp
+                difficulty: 1200
+                published: true
+              - id: p-101
+                version: 1
+                tags:
+                - greedy
+                difficulty: 1100
+                published: true
+              - id: p-102
+                tags:
+                - dp
+                - binary-search
+                difficulty: 1650
+                published: true
+              - id: p-103
+                tags:
+                - graphs
+                difficulty: 1400
+                published: true
+              - id: p-104
+                tags:
+                - graphs
+                difficulty: 1450
+                published: true
+              target:
+                dp:
+                  1600-1999: 2
+                graphs: 1
+              top_k: 3
+      responses:
+        '200':
+          description: Coverage grid and the largest gaps
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/coverage-report.response.schema.json'
+              example:
+                bands:
+                - 800-1199
+                - 1200-1599
+                - 1600-1999
+                - 2000-2399
+                - 2400+
+                target:
+                  kind: given
+                  per_cell: null
+                gaps:
+                - tag: dp
+                  band: 1600-1999
+                  have: 1
+                  target: 2
+                  deficit: 1
+                  reason: 1 of 2 target problems tagged dp at difficulty 1600-1999 (missing 1)
+                - tag: graphs
+                  band: 800-1199
+                  have: 0
+                  target: 1
+                  deficit: 1
+                  reason: 0 of 1 target problems tagged graphs at difficulty 800-1199 (missing 1)
+                - tag: graphs
+                  band: 1600-1999
+                  have: 0
+                  target: 1
+                  deficit: 1
+                  reason: 0 of 1 target problems tagged graphs at difficulty 1600-1999 (missing 1)
+                grid:
+                - tag: binary-search
+                  band: 800-1199
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: binary-search
+                  band: 1200-1599
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: binary-search
+                  band: 1600-1999
+                  have: 1
+                  target: 0
+                  deficit: 0
+                - tag: binary-search
+                  band: 2000-2399
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: binary-search
+                  band: 2400+
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: dp
+                  band: 800-1199
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: dp
+                  band: 1200-1599
+                  have: 1
+                  target: 0
+                  deficit: 0
+                - tag: dp
+                  band: 1600-1999
+                  have: 1
+                  target: 2
+                  deficit: 1
+                - tag: dp
+                  band: 2000-2399
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: dp
+                  band: 2400+
+                  have: 0
+                  target: 0
+                  deficit: 0
+                - tag: graphs
+                  band: 800-1199
+                  have: 0
+                  target: 1
+                  deficit: 1
+                - tag: graphs
+                  band: 1200-1599
+                  have: 2
+                  target: 1
+                  deficit: 0
+                - tag: graphs
+                  band: 1600-1999
+                  have: 0
+                  target: 1
+                  deficit: 1
+                - tag: graphs
+                  band: 2000-2399
+                  have: 0
+                  target: 1
+                  deficit: 1
+                - tag: graphs
+                  band: 2400+
+                  have: 0
+                  target: 1
+                  deficit: 1
+                totals:
+                  problems: 4
+                  duplicate_versions_dropped: 1
+                  unbanded: 0
+                  tags: 3
+                  cells: 15
+                  cells_with_gap: 5
+                  total_have: 5
+                  total_deficit: 5
+                method_version: coverage-v1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
 components:
   securitySchemes:
     InternalApiKey:

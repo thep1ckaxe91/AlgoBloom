@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app import schemas
 from app.errors import AIErrorCode, AIServiceError, ErrorDetail
+from app.learning import coverage
 
 router = APIRouter(prefix="/internal/ai")
 
@@ -83,3 +84,11 @@ async def adversarial_solutions(request: Request) -> JSONResponse:
     async with request.app.state.limits.slot():
         body = await _validated_body(request, schemas.ADVERSARIAL_REQUEST)
         return JSONResponse(await request.app.state.adversarial_solver.run(body["problem"], body["time_limit_ms"]))
+
+
+@router.post("/coverage-report")
+async def coverage_report(request: Request) -> JSONResponse:
+    """No model call: counts the bank Gateway sends, so no concurrency slot or budget."""
+    body = await _validated_body(request, schemas.COVERAGE_REQUEST)
+    result = coverage.report(body["problems"], target=body.get("target"), top_k=body.get("top_k", 10))
+    return JSONResponse(result | {"method_version": coverage.METHOD_VERSION})

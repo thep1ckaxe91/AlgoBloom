@@ -14,6 +14,7 @@ import math
 import re
 from typing import Any
 
+METHOD_VERSION = "coverage-v1"
 DEFAULT_BANDS: list[tuple[int, int | None]] = [(800, 1199), (1200, 1599), (1600, 1999), (2000, 2399), (2400, None)]
 
 
