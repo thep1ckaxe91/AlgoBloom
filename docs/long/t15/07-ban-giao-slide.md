@@ -48,9 +48,24 @@ Ngày: 14/12/2026, theo `main` `0a4de59`. Cho `@ngobason` (#60). Mỗi số có 
 - 8 ADR của API nội bộ (HTTP/JSON thay gRPC, envelope lỗi so với RFC 9457, giới hạn tải, ngôn ngữ là cấu hình): `08-adr-api-noi-bo.md`.
 - Quickstart và bảng xử lý lỗi Gateway: `05-api-product-va-quickstart.md`. Runbook: `03-runbook.md`.
 
-## 6. Hạn chế nên nói khi bảo vệ
+## 6. Hướng nghiên cứu thành feature (14/12, PR #67 và PR tiếp theo)
+
+Ngưỡng chốt trước khi chạy (`docs/long/research/00-protocol.md`, `02-protocol-bo-sung.md`). Hợp đồng AI `0.5.0`, chỉ thêm.
+
+| Số | Ghi chú |
+|---|---|
+| Lời giải đối kháng: 19/20 hợp lệ; lời giải đúng độc lập qua hết test 10/10 đề | `adversarial-solutions` (#17) |
+| Trước/sau quy tắc test cực trị: lời giải sai bị test bắt 6/9 → 8/9; đề qua đủ kiểm tra 9/10 | Trước: 3 lời giải sai lọt test đều tràn `int` 32-bit. Sau: không còn tràn số |
+| Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; 2/2 lỗi tự nhiên trên đề khó sửa xong | `revision` (#16). Lỗi tự nhiên chỉ 2 ca: chưa kết luận |
+| Coverage kho đề theo tag × độ khó, không gọi model | `coverage-report` (#17) |
+| Chi phí mọi thí nghiệm ngày 14/12: 2,53 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
+
+Câu nói khi bảo vệ: "Mỗi hướng có ngưỡng chốt trước. Hướng không đạt thì bỏ; hướng đạt mới thành feature."
+
+## 7. Hạn chế nên nói khi bảo vệ
 
 - Bộ đánh giá nhỏ (27 ca, code mẫu sạch); kết quả chỉ nói về code do nhóm viết.
 - Chấm gợi ý do 2 thành viên nhóm, không hoàn toàn độc lập; kappa không đo được sự đồng thuận vượt mức ngẫu nhiên.
 - Demo chạy `MOCK_AI=true` trả fixture tiếng Anh; gợi ý tiếng Việt chỉ có khi gọi model thật.
 - Chưa đo tải song song với model thật (giới hạn chi phí); 2/3 SLO chưa đạt.
+- Thí nghiệm nghiên cứu chỉ 10 đề mỗi lần; Gateway và Judge chưa nối các endpoint nghiên cứu.
