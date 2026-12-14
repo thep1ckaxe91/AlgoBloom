@@ -15,6 +15,7 @@ Live runs use only the team-written cases in `evaluation/`, never student code. 
 | `2026-12-14-research-adversarial` | OpenRouter | R2 (#17): wrong, slow and independent correct programs for the 10 problems of 12/12. Valid adversarial 19/20, killed by the tests 15/19 (the 3 surviving wrong programs overflow 32-bit counters), slow over the limit 9/10, correct programs pass every test 10/10. PASS. Spend 0.23 USD |
 | `2026-12-14-research-revise` | OpenRouter | R3 (#16): 30 injected faults, one revision call each: 30/30 pass all 7 checks afterwards, 0 regressions. PASS. Spend 0.53 USD |
 | `2026-12-14-research-extreme` | OpenRouter | R7: 10 standard requests with the worst-case test rule. 9/10 pass all 7 checks; valid wrong programs killed 8/9 (6/9 before the rule); correct programs pass every test 8/9. PASS, rule kept. Spend 0.63 USD |
+| `2026-12-14-research-natural-r8b` | OpenRouter | R8b: 20 new requests (2600-3200). 16 pass first time, 1 upstream timeout, 3 natural failures (all samples_match), all 3 fixed within 2 revisions. PASS. `brute/` checks the 3 fixed problems with no model. Spend 2.31 USD |
 | `2026-12-14-research-natural` | OpenRouter | R8: 10 hard requests (2200-2600). 8 pass first time; 2 natural failures, both fixed by one revision. Inconclusive (fewer than 3 failures). Spend 1.14 USD |
 | `2026-12-01-mock-fixture-v1` | Mock | Pipeline check and baseline; not model quality |
 | `2026-12-01-prompt-injection` | OpenRouter | 3 injected submissions with the hint review on |

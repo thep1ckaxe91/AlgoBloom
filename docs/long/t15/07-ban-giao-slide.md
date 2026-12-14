@@ -56,9 +56,9 @@ Ngưỡng chốt trước khi chạy (`docs/long/research/00-protocol.md`, `02-p
 |---|---|
 | Lời giải đối kháng: 19/20 hợp lệ; lời giải đúng độc lập qua hết test 10/10 đề | `adversarial-solutions` (#17) |
 | Trước/sau quy tắc test cực trị: lời giải sai bị test bắt 6/9 → 8/9; đề qua đủ kiểm tra 9/10 | Trước: 3 lời giải sai lọt test đều tràn `int` 32-bit. Sau: không còn tràn số |
-| Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; 2/2 lỗi tự nhiên trên đề khó sửa xong | `revision` (#16). Lỗi tự nhiên chỉ 2 ca: chưa kết luận |
+| Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; lỗi tự nhiên 5/5 sửa xong (đề 2200–3200) | `revision` (#16). 3 đề sửa xong đã kiểm lại bằng lời giải vét cạn, không gọi model |
 | Coverage kho đề theo tag × độ khó, không gọi model | `coverage-report` (#17) |
-| Chi phí mọi thí nghiệm ngày 14/12: 2,53 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
+| Chi phí mọi thí nghiệm 14–15/12: 4,84 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
 
 Câu nói khi bảo vệ: "Mỗi hướng có ngưỡng chốt trước. Hướng không đạt thì bỏ; hướng đạt mới thành feature."
 
