@@ -1,0 +1,77 @@
+{
+  "conditions": {
+    "task": "revise",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "a4aee22",
+    "started_utc": "2026-12-14T14:16:47+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "finished_utc": "2026-12-14T14:27:03+00:00"
+  },
+  "result": {
+    "cases": 30,
+    "fault_not_detected": 0,
+    "fixed": {
+      "count": 30,
+      "of": 30,
+      "pct": 100.0,
+      "ci95": [
+        88.6,
+        100.0
+      ]
+    },
+    "with_regression": {
+      "count": 0,
+      "of": 30,
+      "pct": 0.0,
+      "ci95": [
+        0.0,
+        11.4
+      ]
+    },
+    "by_fault": {
+      "sample_output": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "tier_time_limit": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      },
+      "reference_compile": {
+        "count": 10,
+        "of": 10,
+        "pct": 100.0,
+        "ci95": [
+          72.2,
+          100.0
+        ]
+      }
+    },
+    "title_kept": {
+      "count": 30,
+      "of": 30,
+      "pct": 100.0,
+      "ci95": [
+        88.6,
+        100.0
+      ]
+    },
+    "pass": {
+      "fixed >= 70%": true,
+      "regression <= 10%": true
+    }
+  }
+}
