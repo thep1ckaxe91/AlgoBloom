@@ -9,7 +9,8 @@ import json
 import secrets
 from typing import Any
 
-# Output languages. "en" keeps the prompts exactly as evaluated on 30/11; "vi" appends one rule.
+# Output languages. "vi" appends one rule to the English prompts. The analyze prompts are as
+# evaluated on 30/11; the generate prompt adds the worst-case test rule evaluated in R7 (14/12).
 LANGUAGES = ("en", "vi")
 
 # Request fields the model may name when refusing; also the enum of the refusal schema.
