@@ -1,6 +1,6 @@
 # Security review — AI Pedagogical Service (`services/ai-service`)
 
-Ngày: 30/11/2026, cập nhật 12/12 theo `main` `8c4b07a`. Phạm vi: phần của Long (AI service nội bộ). Auth public, RBAC, rate limit theo người dùng và dữ liệu người dùng thuộc Gateway (Khánh). Mỗi mục ghi bằng chứng là test hoặc file trong repo; mục chưa có bằng chứng ghi rõ "chưa kiểm chứng".
+Ngày: 30/11/2026, cập nhật 14/12 theo `main` `0a4de59`. Phạm vi: phần của Long (AI service nội bộ). Auth public, RBAC, rate limit theo người dùng và dữ liệu người dùng thuộc Gateway (Khánh). Mỗi mục ghi bằng chứng là test hoặc file trong repo; mục chưa có bằng chứng ghi rõ "chưa kiểm chứng".
 
 ## 1. Bề mặt tấn công
 
@@ -46,6 +46,7 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 ## 6. Rate limiting, retry và DoS
 
 - AI service không có rate limit theo người dùng (không biết người dùng); việc này và cache `ai_cache` thuộc Gateway.
+- Giới hạn chung (#61): `MAX_CONCURRENT_REQUESTS` (mặc định 8) → `503 SERVICE_BUSY`; `DAILY_LLM_CALL_BUDGET` (mặc định tắt) → `503 DAILY_BUDGET_EXHAUSTED` đến 0 giờ UTC. Retry và kiểm duyệt gợi ý đều tính vào ngân sách. Bằng chứng: `tests/test_limits.py`.
 - Gọi provider có retry giới hạn: `MAX_RETRIES=3` (tối đa 4 lần gọi), backoff có jitter, tôn trọng `Retry-After`, không bắt đầu lượt chờ vượt deadline (45 s analyze, 300 s generate). Hết lượt → `503` kèm `Retry-After` để Gateway lùi lại. Bằng chứng: `tests/test_retry.py`.
 - Kết nối tới provider có connect timeout 5 s để kết nối treo được retry thay vì ăn hết deadline.
 - Với `WEB_CONCURRENCY=N`, mỗi worker retry độc lập; tổng số lần gọi provider có thể gấp N lần khi quota cạn.
@@ -55,9 +56,9 @@ AI service không lưu trạng thái, không truy cập PostgreSQL và không bi
 | # | Rủi ro | Mức | Trạng thái / khuyến nghị | Ai |
 |---|---|---|---|---|
 | S1 | Code học sinh gửi sang Google bị dùng để cải thiện sản phẩm (Free Tier, đã xác nhận trong điều khoản) | Cao nếu dùng dữ liệu thật | Free Tier chỉ dùng với bài mẫu do nhóm viết; bản trả phí cho dữ liệu thật; ghi rõ trong báo cáo cuối kỳ | Long |
-| S2 | Prompt injection làm lộ lời giải | Trung bình | Đã có rào và bộ lọc; thử live 3 ca không lộ code (mục 5); tỉ lệ lộ thật chờ chấm 2 người (#49) | Long |
+| S2 | Prompt injection làm lộ lời giải | Trung bình | Đã có rào và bộ lọc; thử live 3 ca không lộ code (mục 5); chấm 2 người 27 gợi ý (#49): lộ lời giải 0/27 | Long |
 | S3 | Key nội bộ lộ → gọi AI tốn quota | Trung bình | Không publish cổng 8001; đổi key định kỳ (runbook); Gateway giữ key trong secret | Long, Nam |
 | S7 | Kiểm thử truy cập chéo người dùng | — | Không áp dụng ở AI service (không có dữ liệu người dùng). Kiểm thử 401/403 và truy cập chéo thuộc test của Gateway (#5, #7); phía AI chỉ có test thiếu/sai key nội bộ | Khánh |
-| S4 | Học sinh spam analyze | Trung bình | Gateway đã có `ai_cache` và gộp request trùng (singleflight); trên `main` (12/12) chưa có rate limit theo người dùng, mỗi bản code khác vẫn là một lần gọi model tính tiền | Khánh |
+| S4 | Học sinh spam analyze | Trung bình | Gateway đã có `ai_cache` và gộp request trùng (singleflight); trên `main` (12/12) chưa có rate limit theo người dùng, mỗi bản code khác vẫn là một lần gọi model tính tiền. AI service có giới hạn chung từ #61 (`MAX_CONCURRENT_REQUESTS`, `DAILY_LLM_CALL_BUDGET`), chặn hoá đơn bất ngờ nhưng không chia công bằng theo người dùng | Khánh, Long |
 | S5 | `error.details` chứa một đoạn input | Thấp | Đã làm (#52): Gateway trả thông điệp cố định theo mã lỗi, không trả `details` của AI | Khánh |
 | S6 | Nhiều worker nhân áp lực quota | Thấp | Đặt `WEB_CONCURRENCY` theo số CPU; giảm `MAX_RETRIES` nếu quota nhỏ | Long |
