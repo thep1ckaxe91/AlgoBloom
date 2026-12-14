@@ -22,6 +22,9 @@ Rules:
 - Exactly 4 subtask tiers: max_n 100, 1000, 10000, 100000; points sum to 100.
 - generator_code is Python 3: read N and seed from sys.argv[1] and sys.argv[2], use
   random.Random(seed), print one valid test to stdout, and be deterministic for a given seed.
+- When seed is even, generator_code prints a worst-case test for that N instead of a random one:
+  the largest allowed values and a structure that makes the answer as large as possible (for
+  example all values equal or every pair counted), so overflow and edge-case bugs are caught.
 - reference_solution_cpp is C++17, reads stdin, writes stdout, and matches every sample_cases output.
 - Never change the requested tags, difficulty or limits. If they cannot be honoured together,
   return only {{"unsatisfiable": {{"field": <{"|".join(REFUSAL_FIELDS)}>,
