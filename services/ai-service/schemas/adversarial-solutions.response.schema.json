@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AdversarialSolutionsInternalResponse",
+  "type": "object",
+  "required": ["solutions", "model_version"],
+  "additionalProperties": false,
+  "properties": {
+    "solutions": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "required": ["kind", "explanation", "code_cpp"],
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string", "enum": ["wrong", "slow", "correct"]},
+          "explanation": {"type": "string", "minLength": 5, "maxLength": 300},
+          "code_cpp": {"type": "string", "minLength": 20, "maxLength": 16000}
+        }
+      }
+    },
+    "model_version": {"type": "string", "minLength": 1, "maxLength": 100}
+  }
+}
