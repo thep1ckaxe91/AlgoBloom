@@ -296,7 +296,7 @@ def summarize_extreme(records: list[dict]) -> dict:
     return res
 
 
-async def natural(llm, settings: Settings, out: Path) -> dict:
+async def natural(llm, settings: Settings, out: Path, requests: Path = HARD_REQUESTS) -> dict:
     """Hard requests; revise natural check failures up to MAX_REVISIONS times."""
     generator = ProblemGenerator(llm, RetryPolicy(max_retries=settings.max_retries,
                                                   base_backoff_ms=settings.base_backoff_ms),
@@ -332,7 +332,7 @@ async def natural(llm, settings: Settings, out: Path) -> dict:
             print(f"natural {pid:32} {rec['outcome']} first={rec.get('failed_first')} "
                   f"revisions={len(rec['attempts'])} final={rec.get('passes_final')}", flush=True)
 
-    await asyncio.gather(*(one(pid, req) for pid, req in _requests(HARD_REQUESTS)))
+    await asyncio.gather(*(one(pid, req) for pid, req in _requests(requests)))
     return summarize_natural(records)
 
 
@@ -362,22 +362,25 @@ def _append(path: Path, rec: dict) -> None:
         f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
-async def main_async(task: str, out_base: Path) -> int:
+async def main_async(task: str, out_base: Path, requests: Path | None = None, name: str | None = None) -> int:
     settings = Settings(internal_api_key=os.environ.get("INTERNAL_API_KEY") or "unused-by-evaluation")
     llm = _default_llm(settings)
     if settings.mock_ai:
         raise SystemExit("live experiment: set MOCK_AI=false")
     if reason := sandbox.docker_available():
         raise SystemExit(f"sandbox not ready: {reason}")
-    out = out_base / f"{datetime.now(UTC):%Y-%m-%d}-research-{task}"
+    out = out_base / f"{datetime.now(UTC):%Y-%m-%d}-research-{name or task}"
     out.mkdir(parents=True, exist_ok=False)
     conditions = {"task": task, "model_version": llm.model_version, "provider": settings.llm_provider,
                   "problem_language": settings.problem_language, "commit": git_state(),
                   "started_utc": datetime.now(UTC).isoformat(timespec="seconds"), "source": SOURCE.parent.name,
                   "concurrency": CONCURRENCY}
+    if requests is not None:
+        conditions["requests"] = requests.name
     try:
         tasks = {"adversarial": adversarial, "revise": revise, "extreme": extreme, "natural": natural}
-        summary = await tasks[task](llm, settings, out)
+        extra = {"requests": requests} if requests is not None else {}
+        summary = await tasks[task](llm, settings, out, **extra)
     finally:
         if hasattr(llm, "aclose"):
             await llm.aclose()
@@ -393,8 +396,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Live research experiments R2, R3, R7, R8")
     parser.add_argument("task", choices=("adversarial", "revise", "extreme", "natural"))
     parser.add_argument("--out", default=str(HERE / "results"))
+    parser.add_argument("--requests", type=Path, help="natural only: request file (default requests-hard.json)")
+    parser.add_argument("--name", help="results folder suffix (default: the task)")
     args = parser.parse_args(argv)
-    return asyncio.run(main_async(args.task, Path(args.out)))
+    if args.requests is not None and args.task != "natural":
+        parser.error("--requests applies to natural only")
+    return asyncio.run(main_async(args.task, Path(args.out), args.requests, args.name))
 
 
 if __name__ == "__main__":

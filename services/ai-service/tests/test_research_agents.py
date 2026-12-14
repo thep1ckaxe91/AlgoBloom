@@ -167,3 +167,15 @@ def test_summarize_natural_needs_three_failures():
     three = research_live.summarize_natural([bad_fixed, bad_fixed, bad_left])
     assert three["verdict"] == "PASS" and three["fixed_on_attempt"] == {1: 2, 2: 0}
     assert research_live.summarize_natural([bad_left, bad_left, bad_fixed])["verdict"] == "FAIL"
+
+
+def test_requests_option_is_for_natural_only():
+    with pytest.raises(SystemExit):
+        research_live.main(["extreme", "--requests", "x.json"])
+
+
+def test_request_files_are_disjoint():
+    gen = research_live.HERE / "generate"
+    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json"]
+    ids = [pid for f in files for pid, _ in research_live._requests(f)]
+    assert len(ids) == len(set(ids)) == 40

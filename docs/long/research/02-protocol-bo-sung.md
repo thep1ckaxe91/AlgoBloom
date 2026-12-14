@@ -22,3 +22,15 @@ Ngày chốt: 14/12/2026, trước khi chạy. Quy tắc chung như [`00-protoco
 - Mỗi đề: chạy 7 kiểm tra. Hỏng kiểm tra nào thì gọi `revise` (lần 1), kiểm tra lại; vẫn hỏng thì lần 2. Đề trả lỗi schema (`INVALID_MODEL_OUTPUT`) hoặc từ chối thì không sửa được, đếm riêng.
 - Đạt khi: có ≥ 3 đề hỏng kiểm tra tự nhiên **và** ≥ 50% số đó qua đủ 7 kiểm tra sau tối đa 2 lần sửa.
 - Dưới 3 đề hỏng: **không kết luận** (ghi số đếm), feature `revision` giữ nguyên theo R3.
+
+## R8b. Lỗi tự nhiên trên đề rất khó (15/12/2026, chốt trước khi chạy)
+
+- Bối cảnh: R8 chỉ có 2 lỗi tự nhiên trên 10 đề, dưới ngưỡng 3 nên không kết luận.
+- Mẫu mới: 20 yêu cầu chưa dùng trong `evaluation/generate/requests-r8b.json` (độ khó 2600–3200, tag nâng cao như flow, suffix automaton, FFT, HLD). `PROBLEM_LANGUAGE=vi`, prompt có quy tắc R7. Trần chi phí 3 USD (Long duyệt 15/12).
+- Quy trình và cách đếm giống R8: tối đa 2 lần `revision`; đề lỗi schema hoặc từ chối không sửa được, đếm riêng.
+- Kết luận chính chỉ dựa trên R8b (mẫu mới):
+  - **Đạt:** ≥ 3 đề hỏng tự nhiên **và** ≥ 50% số đó qua đủ 7 kiểm tra sau tối đa 2 lần sửa.
+  - **Không đạt:** ≥ 3 đề hỏng và < 50% sửa xong. Khi đó ghi rõ giới hạn của `revision` trong tài liệu; feature giữ vì R3 đã đạt.
+  - Dưới 3 đề hỏng: không kết luận; ghi rằng model hiếm khi hỏng ở mức khó này.
+- Phụ (chỉ báo cáo): gộp R8 + R8b; loại kiểm tra bị hỏng; số đề cần lần sửa thứ 2; tỉ lệ đề qua ngay theo dải độ khó.
+- Nếu chạm trần chi phí giữa chừng: kết luận trên các đề đã chạy xong, ghi số đề bị bỏ.

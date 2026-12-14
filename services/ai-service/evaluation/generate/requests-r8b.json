@@ -1,0 +1,22 @@
+[
+  {"id": "segtree-beats-3000", "request": {"tags": ["data-structures", "segment-tree"], "difficulty": 3000, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "persistent-segtree-2800", "request": {"tags": ["data-structures", "persistent-segment-tree"], "difficulty": 2800, "time_limit_ms": 2500, "memory_limit_mb": 512}},
+  {"id": "centroid-decomposition-2900", "request": {"tags": ["trees", "divide-and-conquer"], "difficulty": 2900, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "hld-path-queries-2700", "request": {"tags": ["trees", "heavy-light-decomposition"], "difficulty": 2700, "time_limit_ms": 2500, "memory_limit_mb": 256}},
+  {"id": "convex-hull-trick-2700", "request": {"tags": ["dp", "convex-hull-trick"], "difficulty": 2700, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "divide-conquer-dp-2800", "request": {"tags": ["dp", "divide-and-conquer"], "difficulty": 2800, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "max-flow-2700", "request": {"tags": ["graphs", "flows"], "difficulty": 2700, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "min-cost-flow-3000", "request": {"tags": ["graphs", "flows", "shortest-paths"], "difficulty": 3000, "time_limit_ms": 4000, "memory_limit_mb": 256}},
+  {"id": "suffix-automaton-2900", "request": {"tags": ["strings", "suffix-automaton"], "difficulty": 2900, "time_limit_ms": 2500, "memory_limit_mb": 512}},
+  {"id": "aho-corasick-dp-2700", "request": {"tags": ["strings", "aho-corasick", "dp"], "difficulty": 2700, "time_limit_ms": 2500, "memory_limit_mb": 256}},
+  {"id": "fft-convolution-2800", "request": {"tags": ["math", "fft"], "difficulty": 2800, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "mobius-inversion-2900", "request": {"tags": ["math", "number-theory"], "difficulty": 2900, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "matrix-exponentiation-2600", "request": {"tags": ["math", "matrices", "dp"], "difficulty": 2600, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "game-theory-sprague-grundy-2700", "request": {"tags": ["games", "math"], "difficulty": 2700, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "mo-algorithm-2800", "request": {"tags": ["data-structures", "sqrt-decomposition"], "difficulty": 2800, "time_limit_ms": 4000, "memory_limit_mb": 256}},
+  {"id": "dsu-on-tree-2700", "request": {"tags": ["trees", "dsu"], "difficulty": 2700, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "2-sat-2800", "request": {"tags": ["graphs", "2-sat"], "difficulty": 2800, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "bitmask-sos-dp-2600", "request": {"tags": ["dp", "bitmasks"], "difficulty": 2600, "time_limit_ms": 2500, "memory_limit_mb": 256}},
+  {"id": "geometry-sweep-3100", "request": {"tags": ["geometry", "sortings"], "difficulty": 3100, "time_limit_ms": 3000, "memory_limit_mb": 256}},
+  {"id": "li-chao-tree-3200", "request": {"tags": ["data-structures", "dp", "geometry"], "difficulty": 3200, "time_limit_ms": 3000, "memory_limit_mb": 256}}
+]
