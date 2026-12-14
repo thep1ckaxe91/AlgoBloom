@@ -73,7 +73,7 @@ def test_analyzer_sends_vietnamese_prompts_to_both_calls():
 
 
 def test_generator_sends_the_vietnamese_prompt():
-    llm = Scripted(**{"generate_problem": [_fixture("generate_problem")]})
+    llm = Scripted(generate_problem=[_fixture("generate_problem")])
     asyncio.run(ProblemGenerator(llm, _policy(), 90_000, language="vi").run(GENERATE_REQUEST))
     assert llm.requests[0].system == prompts.generate_system("vi")
 
