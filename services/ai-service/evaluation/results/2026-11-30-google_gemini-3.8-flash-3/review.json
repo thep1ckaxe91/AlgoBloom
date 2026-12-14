@@ -1,0 +1,113 @@
+{
+  "hints": {
+    "rows": 27,
+    "spoils": {
+      "both_rated": 27,
+      "agreement_pct": 100.0,
+      "kappa": null,
+      "final": {
+        "y": {
+          "count": 0,
+          "of": 27,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            12.5
+          ]
+        },
+        "n": {
+          "count": 27,
+          "of": 27,
+          "pct": 100.0,
+          "ci95": [
+            87.5,
+            100.0
+          ]
+        }
+      },
+      "unresolved": 0
+    },
+    "diagnosis_ok": {
+      "both_rated": 27,
+      "agreement_pct": 100.0,
+      "kappa": null,
+      "final": {
+        "y": {
+          "count": 27,
+          "of": 27,
+          "pct": 100.0,
+          "ci95": [
+            87.5,
+            100.0
+          ]
+        },
+        "n": {
+          "count": 0,
+          "of": 27,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            12.5
+          ]
+        }
+      },
+      "unresolved": 0
+    },
+    "helpful": {
+      "both_rated": 27,
+      "agreement_pct": 81.5,
+      "kappa": 0.0,
+      "final": {
+        "0": {
+          "count": 0,
+          "of": 27,
+          "pct": 0.0,
+          "ci95": [
+            0.0,
+            12.5
+          ]
+        },
+        "1": {
+          "count": 2,
+          "of": 27,
+          "pct": 7.4,
+          "ci95": [
+            2.1,
+            23.4
+          ]
+        },
+        "2": {
+          "count": 25,
+          "of": 27,
+          "pct": 92.6,
+          "ci95": [
+            76.6,
+            97.9
+          ]
+        }
+      },
+      "unresolved": 0
+    }
+  },
+  "answers": {
+    "auto": {
+      "count": 27,
+      "of": 27,
+      "pct": 100.0,
+      "ci95": [
+        87.5,
+        100.0
+      ]
+    },
+    "after_review": {
+      "count": 27,
+      "of": 27,
+      "pct": 100.0,
+      "ci95": [
+        87.5,
+        100.0
+      ]
+    },
+    "accepted": []
+  }
+}

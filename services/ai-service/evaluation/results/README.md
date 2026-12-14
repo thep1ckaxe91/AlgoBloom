@@ -16,5 +16,7 @@ Live runs use only the team-written cases in `evaluation/`, never student code. 
 | `2026-12-01-prompt-injection` | OpenRouter | 3 injected submissions with the hint review on |
 
 `gemini-3.8-flash` on the Gemini Free Tier answered 403/429/503 on 2026-11-30 (seen in the terminal, no log kept), so the 3.8 runs go through
-OpenRouter (`LLM_PROVIDER=openrouter`). Leak flags are a keyword lower bound; the two-person review of
-`hint-review.csv` has not been done yet.
+OpenRouter (`LLM_PROVIDER=openrouter`). Leak flags are a keyword lower bound. Two-person review of `hint-review.csv` in
+`2026-11-30-google_gemini-3.8-flash-3` (`review.json`, 14/12, #49): spoils 0/27, diagnosis right 27/27, helpful = 2
+for 25/27. Raw agreement on helpful 22/27 (81.5%); kappa is 0 because rater A gave 2 to every hint. Rater A saw
+B's ratings first, so the two are not fully independent.
