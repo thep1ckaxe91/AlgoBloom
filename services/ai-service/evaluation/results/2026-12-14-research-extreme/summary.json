@@ -1,0 +1,113 @@
+{
+  "conditions": {
+    "task": "extreme",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "34b4760",
+    "started_utc": "2026-12-14T14:54:37+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "finished_utc": "2026-12-14T15:02:57+00:00"
+  },
+  "result": {
+    "requests": 10,
+    "passes_checks": {
+      "count": 9,
+      "of": 10,
+      "pct": 90.0,
+      "ci95": [
+        59.6,
+        98.2
+      ]
+    },
+    "adversarial_runs": 9,
+    "wrong_killed": {
+      "count": 8,
+      "of": 9,
+      "pct": 88.9,
+      "ci95": [
+        56.5,
+        98.0
+      ]
+    },
+    "correct_passes_all": {
+      "count": 8,
+      "of": 9,
+      "pct": 88.9,
+      "ci95": [
+        56.5,
+        98.0
+      ]
+    },
+    "adversarial": {
+      "problems": 9,
+      "answered": 9,
+      "adversarial_valid": {
+        "count": 18,
+        "of": 18,
+        "pct": 100.0,
+        "ci95": [
+          82.4,
+          100.0
+        ]
+      },
+      "kill_rate_all": {
+        "count": 16,
+        "of": 18,
+        "pct": 88.9,
+        "ci95": [
+          67.2,
+          96.9
+        ]
+      },
+      "kill_rate_wrong": {
+        "count": 8,
+        "of": 9,
+        "pct": 88.9,
+        "ci95": [
+          56.5,
+          98.0
+        ]
+      },
+      "kill_rate_slow": {
+        "count": 8,
+        "of": 9,
+        "pct": 88.9,
+        "ci95": [
+          56.5,
+          98.0
+        ]
+      },
+      "slow_tle_largest_tier": {
+        "count": 8,
+        "of": 9,
+        "pct": 88.9,
+        "ci95": [
+          56.5,
+          98.0
+        ]
+      },
+      "correct_passes_all": {
+        "count": 8,
+        "of": 9,
+        "pct": 88.9,
+        "ci95": [
+          56.5,
+          98.0
+        ]
+      },
+      "pass": {
+        "adversarial_valid >= 70%": true,
+        "slow TLE at largest tier >= 60% of valid slow": true,
+        "correct control passes all tests on >= 8/10": true
+      }
+    },
+    "baseline_r2_wrong_killed": "6/9 (2026-12-14-research-adversarial)",
+    "pass": {
+      "passes all 7 checks >= 9/10": true,
+      "valid wrong programs killed >= 85%": true,
+      "correct control passes all tests >= 80% of runs": true
+    }
+  }
+}
