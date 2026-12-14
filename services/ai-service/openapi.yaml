@@ -83,6 +83,12 @@ paths:
         the problem can be published. Output is validated against the response JSON Schema and the
         extra business rules (tiers 1..4 with max_n 100/1000/10000/100000, points summing to 100)
         before it is returned; invalid model output is never returned as `200`.
+
+        Optional `revision` (research #16, protocol R3): when verification of the problem returned
+        earlier for the same request fails, send it back with the failed checks. The service makes
+        one model call and returns a corrected problem under the same rules. `attempt` is 1 or 2;
+        the caller keeps the count and stops after 2. Live result (14/12): 30/30 injected faults
+        fixed after one call, no other check broken.
       operationId: generateProblem
       parameters:
         - $ref: '#/components/parameters/RequestId'

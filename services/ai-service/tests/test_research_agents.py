@@ -10,7 +10,7 @@ from app.errors import AIErrorCode, AIServiceError
 from app.llm_client import RetryPolicy
 from app.llm_client.mock import _fixture
 from evaluation import research_live
-from tests.conftest import GENERATE_REQUEST
+from tests.conftest import AUTH, GENERATE_REQUEST
 
 CODE = "#include <cstdio>\nint main(){return 0;}\n"
 
@@ -111,3 +111,31 @@ def test_summarize_revise_ignores_undetected_faults():
     res = research_live.summarize_revise(records)
     assert res["fixed"]["of"] == 8 and res["fixed"]["count"] == 7 and res["fault_not_detected"] == 1
     assert res["pass"] == {"fixed >= 70%": True, "regression <= 10%": False}
+
+
+# --- generate-problem with revision (#16) ------------------------------------------------------
+def _revision_body(**overrides):
+    revision = {"attempt": 1, "previous_problem": json.loads(_fixture("generate_problem")) | {"model_version": "m"},
+                "failures": [{"check": "samples_match", "note": "sample 1: wrong output"}]} | overrides
+    return dict(GENERATE_REQUEST) | {"revision": revision}
+
+
+def test_generate_with_revision_calls_revise(make_client):
+    llm = Scripted(_fixture("generate_problem"))
+    r = make_client(llm=llm).post("/internal/ai/generate-problem", headers=AUTH, json=_revision_body())
+    assert r.status_code == 200, r.text
+    assert "BEGIN CHECK_FAILURES" in llm.requests[0].user
+    assert '"revision"' not in llm.requests[0].user  # the request block holds only the teacher's fields
+
+
+@pytest.mark.parametrize(("overrides", "field"), [
+    ({"attempt": 3}, "revision.attempt"),
+    ({"failures": []}, "revision.failures"),
+    ({"previous_problem": {"title": "x"}}, "revision.previous_problem.slug"),
+])
+def test_generate_revision_is_validated(make_client, overrides, field):
+    llm = Scripted()
+    r = make_client(llm=llm).post("/internal/ai/generate-problem", headers=AUTH, json=_revision_body(**overrides))
+    assert r.status_code == 422
+    assert field in {d["field"] for d in r.json()["error"]["details"]}
+    assert llm.requests == []
