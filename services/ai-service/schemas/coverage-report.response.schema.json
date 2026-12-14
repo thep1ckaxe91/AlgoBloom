@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CoverageReportInternalResponse",
+  "type": "object",
+  "required": [
+    "bands",
+    "target",
+    "gaps",
+    "grid",
+    "totals",
+    "method_version"
+  ],
+  "properties": {
+    "bands": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "target": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "uniform",
+            "given"
+          ]
+        },
+        "per_cell": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "gaps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tag",
+          "band",
+          "have",
+          "target",
+          "deficit",
+          "reason"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "band": {
+            "type": "string"
+          },
+          "have": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deficit": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "grid": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "tag",
+          "band",
+          "have",
+          "target",
+          "deficit"
+        ],
+        "properties": {
+          "tag": {
+            "type": "string"
+          },
+          "band": {
+            "type": "string"
+          },
+          "have": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "target": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deficit": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "totals": {
+      "type": "object",
+      "required": [
+        "problems",
+        "duplicate_versions_dropped",
+        "cells_with_gap",
+        "total_deficit"
+      ],
+      "properties": {
+        "problems": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_versions_dropped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unbanded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tags": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cells": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cells_with_gap": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_have": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total_deficit": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "method_version": {
+      "type": "string"
+    }
+  }
+}
