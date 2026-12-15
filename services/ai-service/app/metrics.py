@@ -7,7 +7,8 @@ AI endpoints are labelled by path; anything else is "other", so a scanner cannot
 
 from collections import defaultdict
 
-AI_PATHS = ("/internal/ai/generate-problem", "/internal/ai/analyze-complexity")
+AI_PATHS = ("/internal/ai/generate-problem", "/internal/ai/analyze-complexity", "/internal/ai/adversarial-solutions",
+            "/internal/ai/coverage-report")
 NOT_COUNTED = frozenset({"/health", "/metrics"})
 
 # Seconds. Analyze has a 45 s deadline, generate 300 s.

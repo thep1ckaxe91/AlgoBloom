@@ -1,0 +1,19 @@
+{
+  "solutions": [
+    {
+      "kind": "wrong",
+      "explanation": "Keeps equal heights (non-decreasing instead of strictly increasing); fails when two plants have the same height, e.g. 2 / 1 1.",
+      "code_cpp": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long long> tails;\n    for (int i = 0; i < n; ++i) {\n        long long x; cin >> x;\n        auto it = upper_bound(tails.begin(), tails.end(), x);\n        if (it == tails.end()) tails.push_back(x); else *it = x;\n    }\n    cout << n - (long long)tails.size() << \"\\n\";\n}\n"
+    },
+    {
+      "kind": "slow",
+      "explanation": "Quadratic DP over all earlier plants, O(N^2); too slow for N = 100000.",
+      "code_cpp": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long long> h(n);\n    for (auto &x : h) cin >> x;\n    vector<int> dp(n, 1);\n    int best = 0;\n    for (int i = 0; i < n; ++i) {\n        for (int j = 0; j < i; ++j)\n            if (h[j] < h[i]) dp[i] = max(dp[i], dp[j] + 1);\n        best = max(best, dp[i]);\n    }\n    cout << n - best << \"\\n\";\n}\n"
+    },
+    {
+      "kind": "correct",
+      "explanation": "Smallest possible last height for each kept length, updated by binary search, O(N log N).",
+      "code_cpp": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n    int n; cin >> n;\n    vector<long long> best;\n    for (int i = 0; i < n; ++i) {\n        long long h; cin >> h;\n        size_t k = lower_bound(best.begin(), best.end(), h) - best.begin();\n        if (k == best.size()) best.push_back(h); else best[k] = h;\n    }\n    cout << n - (long long)best.size() << \"\\n\";\n}\n"
+    }
+  ]
+}

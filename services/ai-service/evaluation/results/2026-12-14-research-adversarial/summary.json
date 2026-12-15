@@ -1,0 +1,76 @@
+{
+  "conditions": {
+    "task": "adversarial",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "39de5d0",
+    "started_utc": "2026-12-14T14:12:36+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "finished_utc": "2026-12-14T14:16:06+00:00"
+  },
+  "result": {
+    "problems": 10,
+    "answered": 10,
+    "adversarial_valid": {
+      "count": 19,
+      "of": 20,
+      "pct": 95.0,
+      "ci95": [
+        76.4,
+        99.1
+      ]
+    },
+    "kill_rate_all": {
+      "count": 15,
+      "of": 19,
+      "pct": 78.9,
+      "ci95": [
+        56.7,
+        91.5
+      ]
+    },
+    "kill_rate_wrong": {
+      "count": 6,
+      "of": 9,
+      "pct": 66.7,
+      "ci95": [
+        35.4,
+        87.9
+      ]
+    },
+    "kill_rate_slow": {
+      "count": 9,
+      "of": 10,
+      "pct": 90.0,
+      "ci95": [
+        59.6,
+        98.2
+      ]
+    },
+    "slow_tle_largest_tier": {
+      "count": 9,
+      "of": 10,
+      "pct": 90.0,
+      "ci95": [
+        59.6,
+        98.2
+      ]
+    },
+    "correct_passes_all": {
+      "count": 10,
+      "of": 10,
+      "pct": 100.0,
+      "ci95": [
+        72.2,
+        100.0
+      ]
+    },
+    "pass": {
+      "adversarial_valid >= 70%": true,
+      "slow TLE at largest tier >= 60% of valid slow": true,
+      "correct control passes all tests on >= 8/10": true
+    }
+  }
+}

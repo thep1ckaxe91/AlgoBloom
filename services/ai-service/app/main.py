@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import logs, metrics, schemas, security
-from app.agents import ComplexityAnalyzer, ProblemGenerator
+from app.agents import AdversarialSolver, ComplexityAnalyzer, ProblemGenerator
 from app.config import Settings, get_settings
 from app.errors import (
     AIErrorCode,
@@ -29,7 +29,7 @@ from app.llm_client.openrouter import OpenRouterClient
 log = logging.getLogger("algobloom.ai")
 
 # Must equal info.version in openapi.yaml (checked by tests/test_contract.py).
-CONTRACT_VERSION = "0.4.0"
+CONTRACT_VERSION = "0.5.0"
 
 
 def _default_llm(settings: Settings) -> LLMClient:
@@ -93,6 +93,8 @@ def create_app(
         review_hints=settings.hint_review,
         language=settings.hint_language,
     )
+    # Same deadline as generate: three full programs per answer.
+    app.state.adversarial_solver = AdversarialSolver(agent_llm, policy, settings.generate_deadline_ms)
 
     @app.exception_handler(AIServiceError)
     async def _ai_error(request: Request, exc: AIServiceError) -> JSONResponse:

@@ -54,11 +54,20 @@ class ProblemGenerator(Agent):
         self.language = language
 
     async def run(self, request: dict[str, Any]) -> dict[str, Any]:
+        return await self._ask(request, prompts.generate_user(request))
+
+    async def revise(
+        self, request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]]
+    ) -> dict[str, Any]:
+        """One more attempt after the sandbox checks failed; same output rules as run()."""
+        return await self._ask(request, prompts.revise_user(request, previous, failures))
+
+    async def _ask(self, request: dict[str, Any], user: str) -> dict[str, Any]:
         data = await self.ask_json(
             LLMRequest(
                 task=TASK,
                 system=prompts.generate_system(self.language),
-                user=prompts.generate_user(request),
+                user=user,
                 output_schema=_model_output_schema(),
             )
         )

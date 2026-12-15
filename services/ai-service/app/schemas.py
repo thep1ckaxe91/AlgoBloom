@@ -22,6 +22,10 @@ GENERATE_REQUEST = "generate-problem.request"
 GENERATE_RESPONSE = "generate-problem.response"
 ANALYZE_REQUEST = "analyze-complexity.request"
 ANALYZE_RESPONSE = "analyze-complexity.response"
+ADVERSARIAL_REQUEST = "adversarial-solutions.request"
+ADVERSARIAL_RESPONSE = "adversarial-solutions.response"
+COVERAGE_REQUEST = "coverage-report.request"
+COVERAGE_RESPONSE = "coverage-report.response"
 
 TIER_MAX_N = (100, 1_000, 10_000, 100_000)
 
@@ -86,7 +90,16 @@ def generate_business_rules(problem: dict[str, Any]) -> list[ErrorDetail]:
     return details
 
 
+def adversarial_business_rules(response: dict[str, Any]) -> list[ErrorDetail]:
+    """One solution of each kind."""
+    kinds = sorted(s.get("kind") for s in response.get("solutions", []))
+    if kinds != ["correct", "slow", "wrong"]:
+        return [ErrorDetail("solutions", "must hold one wrong, one slow and one correct solution")]
+    return []
+
+
 def preload() -> None:
     """Fail fast at startup if a schema file is missing or invalid."""
-    for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE):
+    for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE, ADVERSARIAL_REQUEST,
+                 ADVERSARIAL_RESPONSE, COVERAGE_REQUEST, COVERAGE_RESPONSE):
         _validator(name)
