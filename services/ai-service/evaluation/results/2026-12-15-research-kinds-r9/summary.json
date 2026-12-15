@@ -1,0 +1,87 @@
+{
+  "conditions": {
+    "task": "kinds",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "a90cdff (harness at start; commits made during the run touched docs, the contract version string and other results only)",
+    "concurrency": 3,
+    "stopped": "spend cap 2.50 USD hit; final spend 2.61 USD (the watcher polls every 15 s)",
+    "completed": "29/33",
+    "missing": [
+      "C:two-pointers-1500",
+      "C:stack-1700",
+      "C:number-theory-1500",
+      "C:strings-hashing-2000"
+    ],
+    "summary_written_by": "summarize_kinds on kinds.jsonl after the run was stopped"
+  },
+  "result": {
+    "A_exact_only": {
+      "passes_checks": {
+        "count": 6,
+        "of": 10,
+        "pct": 60.0,
+        "ci95": [
+          31.3,
+          83.2
+        ]
+      },
+      "correct_accepted": {
+        "count": 5,
+        "of": 6,
+        "pct": 83.3,
+        "ci95": [
+          43.6,
+          97.0
+        ]
+      },
+      "outcomes": {
+        "INVALID_MODEL_OUTPUT": 3,
+        "ok": 7
+      }
+    },
+    "B_checker": {
+      "kinds_multi": {
+        "any_valid": 4,
+        "exact": 6
+      },
+      "kinds_float_group": {
+        "exact": 3
+      },
+      "any_valid": 4,
+      "checker_accepts_reference": 4,
+      "checker_rejects_corrupted": 4,
+      "all_four": {
+        "count": 3,
+        "of": 4,
+        "pct": 75.0,
+        "ci95": [
+          30.1,
+          95.4
+        ]
+      },
+      "exact_would_reject_correct": 2,
+      "float_passes_and_correct_accepted": "0/0",
+      "revised_after_failed_checks": "0/0"
+    },
+    "C_regression": {
+      "passes_checks": {
+        "count": 5,
+        "of": 6,
+        "pct": 83.3,
+        "ci95": [
+          43.6,
+          97.0
+        ]
+      },
+      "kinds": {
+        "exact": 6
+      }
+    },
+    "verdict": {
+      "A": "FAIL",
+      "B": "INCONCLUSIVE (fewer than 5 any_valid)",
+      "C": "FAIL"
+    }
+  }
+}
