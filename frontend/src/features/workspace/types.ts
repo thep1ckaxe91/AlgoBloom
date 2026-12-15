@@ -12,7 +12,7 @@ export interface BigOAnalysisResponse {
   guiding_questions: string[]
   cached: boolean
 }
-export type ProblemStatus = 'DRAFT' | 'VERIFYING' | 'PUBLISHED' | 'FAILED'
+export type ProblemStatus = 'DRAFT' | 'VERIFYING' | 'PENDING_REVIEW' | 'PUBLISHED' | 'FAILED'
 export type SubmissionStatus = 'PENDING' | 'RUNNING' | 'AC' | 'WA' | 'TLE' | 'MLE' | 'RE' | 'CE' | 'IE'
 
 export interface SampleCase {

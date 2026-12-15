@@ -61,7 +61,7 @@ export function isSubtaskTier(value: unknown): value is SubtaskTier {
 export function isProblemSummary(value: unknown): value is ProblemSummary {
   return record(value) && isUuid(value.id) && text(value.slug) && text(value.title) &&
     integer(value.difficulty, 800, 3500) && integer(value.time_limit_ms) && integer(value.memory_limit_mb) &&
-    text(value.target_complexity) && text(value.status) && ['DRAFT', 'VERIFYING', 'PUBLISHED', 'FAILED'].includes(value.status) &&
+    text(value.target_complexity) && text(value.status) && ['DRAFT', 'VERIFYING', 'PENDING_REVIEW', 'PUBLISHED', 'FAILED'].includes(value.status) &&
     array(value.tags, isTag) && dateTime(value.created_at)
 }
 

@@ -1,7 +1,7 @@
 import Markdown from 'react-markdown'
 import type { ProblemDetail } from './types.ts'
 
-const statusLabels = { DRAFT: 'Bản nháp', VERIFYING: 'Đang xác minh', PUBLISHED: 'Đã công bố', FAILED: 'Xác minh thất bại' }
+const statusLabels = { DRAFT: 'Bản nháp', VERIFYING: 'Đang xác minh', PENDING_REVIEW: 'Chờ giáo viên duyệt', PUBLISHED: 'Đã công bố', FAILED: 'Xác minh thất bại' }
 
 function ProblemMarkdown({ children }: { children: string }) {
   return <div className="problem-markdown"><Markdown skipHtml disallowedElements={['img']}>{children}</Markdown></div>

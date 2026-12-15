@@ -50,3 +50,24 @@ export interface Job {
   error_message?: string | null
   completed_at?: string | null
 }
+
+export type ReviewDecision = 'APPROVE' | 'REJECT'
+export interface OracleFlag {
+  code: string
+  note: string
+}
+/** GET /problems/review-queue item; `result` is the generation job result (review_tier, oracle_flags, revisions). */
+export interface ReviewItem {
+  problem_id: string
+  slug: string
+  title: string
+  difficulty: number
+  created_by: string
+  updated_at: string
+  job_id?: string | null
+  result?: Record<string, unknown> | null
+}
+export interface ReviewDecisionResponse {
+  problem_id: string
+  status: 'PUBLISHED' | 'FAILED'
+}

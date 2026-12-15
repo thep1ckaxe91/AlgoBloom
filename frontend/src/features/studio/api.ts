@@ -1,8 +1,9 @@
 import type { createApiClient } from '../../lib/api/client.ts'
 import { ApiError } from '../../lib/api/errors.ts'
 import { isStudentId } from './form.ts'
-import type { AcceptedJobResponse, GenerateProblemRequest, Job, StudentWeakness, Tag, TagListResponse, WeakTagStat } from './types.ts'
+import type { AcceptedJobResponse, GenerateProblemRequest, Job, ReviewDecision, ReviewDecisionResponse, ReviewItem, StudentWeakness, Tag, TagListResponse, WeakTagStat } from './types.ts'
 import { isAcceptedGeneration, isGenerationJob } from './job-validation.ts'
+import { isReviewDecision, isReviewItem } from './review.ts'
 
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null
 const text = (value: unknown): value is string => typeof value === 'string' && value.length > 0
@@ -52,6 +53,17 @@ export function createStudioApi(client: ReturnType<typeof createApiClient>) {
         data.recommended_difficulty < 800 || data.recommended_difficulty > 3500 ||
         !text(data.computed_at) || !Number.isFinite(Date.parse(data.computed_at))) return invalid()
       return data as unknown as StudentWeakness
+    },
+    async getReviewQueue(signal?: AbortSignal): Promise<ReviewItem[]> {
+      const { data } = await client.request<unknown>('/problems/review-queue', { signal })
+      if (!record(data) || !Array.isArray(data.items) || !data.items.every(isReviewItem)) return invalid()
+      return data.items
+    },
+    async decideReview(problemId: string, decision: ReviewDecision, signal?: AbortSignal): Promise<ReviewDecisionResponse> {
+      if (!isStudentId(problemId)) return invalid()
+      const response = await client.request<unknown>(`/problems/${problemId}/review`, { method: 'POST', json: { decision }, signal })
+      if (response.status !== 200 || !isReviewDecision(response.data, problemId)) return invalid()
+      return response.data
     },
   }
 }

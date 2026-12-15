@@ -11,6 +11,7 @@ import type { StudioErrors, StudioFields } from './form.ts'
 import type { GenerateProblemRequest, LoadState, TagListResponse } from './types.ts'
 import WeaknessPanel from './WeaknessPanel.tsx'
 import GenerationPanel from './GenerationPanel.tsx'
+import ReviewQueuePanel from './ReviewQueuePanel.tsx'
 import { getVerifiedProblemId } from './generation.ts'
 import type { GenerationState } from './generation.ts'
 import { useGeneration } from './use-generation.ts'
@@ -125,6 +126,7 @@ export default function StudioPage({ auth, onLogout }: { auth: AuthService; onLo
         <WeaknessPanel key={fields.target_student_id.trim()} studentId={fields.target_student_id.trim()} api={api} />
         <GenerationPanel state={generation} onStop={() => tracker.stop()} onResume={() => { void tracker.resume() }}
           onOpenProblem={problemId && !previewOpen ? () => setOpened({ generation, sessionGeneration }) : undefined} />
+        <ReviewQueuePanel api={api} />
       </aside>
       {problemId && previewOpen && <GeneratedProblemPreview auth={auth} problemId={problemId} />}
     </div>
