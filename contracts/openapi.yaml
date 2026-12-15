@@ -511,6 +511,77 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/v1/problems/review-queue:
+    get:
+      tags: [Problems]
+      summary: Generated problems waiting for a teacher decision (TEACHER only)
+      description: |
+        Problems in PENDING_REVIEW, oldest first, at most 100. A problem lands here when
+        PROBLEM_REVIEW_ENABLED is on and its verification passed with oracle flags or after a revision
+        (yellow tier). `result` is the generation job result: review_tier, oracle_status, oracle_flags
+        (code and the smallest failing test) and revisions.
+      operationId: listReviewQueue
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Review queue
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueueResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/problems/{problemId}/review:
+    post:
+      tags: [Problems]
+      summary: Approve (publish) or reject (fail) a problem waiting for review (TEACHER only)
+      operationId: decideProblemReview
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: problemId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewDecisionRequest'
+            example:
+              decision: APPROVE
+      responses:
+        '200':
+          description: Decision applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewDecisionResponse'
+              example:
+                problem_id: 33333333-3333-4333-8333-333333333301
+                status: PUBLISHED
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /api/v1/submissions:
     post:
       tags: [Submissions]
@@ -1167,7 +1238,63 @@ components:
 
     ProblemStatus:
       type: string
-      enum: [DRAFT, VERIFYING, PUBLISHED, FAILED]
+      description: PENDING_REVIEW only when PROBLEM_REVIEW_ENABLED is on; students never see it.
+      enum: [DRAFT, VERIFYING, PENDING_REVIEW, PUBLISHED, FAILED]
+
+    ReviewItem:
+      type: object
+      required: [problem_id, slug, title, difficulty, created_by, updated_at]
+      properties:
+        problem_id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        difficulty:
+          type: integer
+        created_by:
+          type: string
+          format: uuid
+        updated_at:
+          type: string
+          format: date-time
+        job_id:
+          type: string
+          format: uuid
+          nullable: true
+        result:
+          type: object
+          additionalProperties: true
+          nullable: true
+
+    ReviewQueueResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReviewItem'
+
+    ReviewDecisionRequest:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVE, REJECT]
+
+    ReviewDecisionResponse:
+      type: object
+      required: [problem_id, status]
+      properties:
+        problem_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ProblemStatus'
 
     SampleCase:
       type: object
