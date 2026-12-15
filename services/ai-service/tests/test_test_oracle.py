@@ -22,8 +22,8 @@ def _run(text, problem=PROBLEM):
 
 def test_model_never_sees_code_or_sample_outputs():
     shown = mod.user(PROBLEM, "exact")
-    assert "SECRET" not in shown and PROBLEM["sample_cases"][0]["output"].strip() not in shown.split("sample_inputs")[1]
-    assert "sample_inputs" in shown
+    assert "SECRET" not in shown and "sample_cases" not in shown and '"output"' not in shown
+    assert '"sample_inputs"' in shown
 
 
 def test_kind_decides_the_program():
