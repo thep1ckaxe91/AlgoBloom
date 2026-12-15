@@ -1,0 +1,42 @@
+{
+  "2026-12-15-research-kinds-r9/B/r9-2sat-2200": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer)."
+  },
+  "2026-12-15-research-kinds-r9b/B/r9b-2sat-2000": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer)."
+  },
+  "2026-12-15-research-kinds-r9b/B/r9b-2sat-dfs-2400": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer). 16 of the 17 recorded disagreements reproduced on a rerun, all of this kind."
+  },
+  "2026-12-15-research-kinds-r9b/B/r9b-coloring-1800": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer). The validator also rejects 1 of 20 small generated inputs: a duplicate edge (1, 3), which the statement forbids (checked by hand)."
+  },
+  "2026-12-15-research-kinds-r9c/B/r9c-dp-strings-restore-1900": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer)."
+  },
+  "2026-12-15-research-kinds-r9c/B/r9c-scheduling-construct-1800": {
+    "verdict": "checker_wrong",
+    "note": "The checker accepts the correct answer followed by a copy of its last line; the referee rejects it. Every disagreement on this problem is this case (on a rerun). Under the testlib convention, extra output is a presentation error, so the checker is lax; impact is small (only extra output after a correct answer)."
+  },
+  "2026-12-14-research-extreme/-/dp-binary-search-weak-dp-1800": {
+    "verdict": "statement_ambiguous",
+    "note": "The statement accepts an absolute or relative error of 1e-6 but the problem is graded by token comparison (made before output kinds existed). All 30 brute-force answers are within 1e-6 of the reference; they differ only in the number of digits printed. A correct program printing more digits would get WA: the problem needs output_kind float."
+  },
+  "2026-12-14-research-natural-r8b/-/2-sat-2800": {
+    "verdict": "statement_ambiguous",
+    "note": "The output format allows any valid assignment, but the problem is graded by token comparison. On all 15 mismatching tests both the reference and the brute-force assignments are valid (R8b hand-written checker). The problem needs output_kind any_valid and a checker."
+  },
+  "2026-12-14-research-natural-r8b/-/geometry-sweep-3100": {
+    "verdict": "generator_invalid",
+    "note": "The generator's worst-case tests (even seeds) put points on a regular polygon with antipodal pairs, which are collinear with the origin; the statement guarantees that no two points are. The validator rejects 15 of 30 small inputs and 3 of 6 tier inputs. On those inputs the reference and the brute force differ (e.g. a square: reference 4000000, hand brute force 0). The R8b hand check used random tests only and missed it. Not a reference bug: the tests are invalid."
+  },
+  "2026-12-15-research-kinds-r9/B/r9-scheduling-1500": {
+    "verdict": "generator_invalid",
+    "note": "Brute force does not compile (counted as a false alarm, referee unusable). Separately, the validator rejects 15 of 30 small and 3 of 6 tier inputs: the worst-case generator prints deadlines up to 9e9 while the statement says d_i <= 1e9 (checked by hand)."
+  }
+}
