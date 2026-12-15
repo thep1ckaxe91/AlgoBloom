@@ -59,7 +59,7 @@ Ngưỡng chốt trước khi chạy (`docs/long/research/00-protocol.md`, `02-p
 | Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; lỗi tự nhiên 5/5 sửa xong (đề 2200–3200) | `revision` (#16). 3 đề sửa xong đã kiểm lại bằng lời giải vét cạn, không gọi model |
 | Coverage kho đề theo tag × độ khó, không gọi model | `coverage-report` (#17) |
 | Đề nhiều đáp án (24 đề): checker do AI viết từ chối output hỏng 24/24, chưa có lỗi nào đã xác nhận; so token chấm sai lời giải đúng ở 8/24 đề | R9, R9b, R9c chưa đạt ngưỡng: chưa bật. Đã bàn giao cách nạp checker vào DMOJ (`docs/long/research/05-ban-giao-checker.md`) |
-| Chi phí mọi thí nghiệm 14–15/12: 12,18 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
+| Mọi thí nghiệm 14–15/12 chạy trên đề do model sinh | Không dùng code học sinh |
 
 Câu nói khi bảo vệ: "Mỗi hướng có ngưỡng chốt trước. Hướng không đạt thì bỏ; hướng đạt mới thành feature."
 

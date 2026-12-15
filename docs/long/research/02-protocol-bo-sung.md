@@ -1,6 +1,6 @@
 # Protocol bổ sung: R7 và R8
 
-Ngày chốt: 14/12/2026, trước khi chạy. Quy tắc chung như [`00-protocol.md`](00-protocol.md). Trần chi phí: R7 1,5 USD, R8 2 USD (Long duyệt 14/12).
+Ngày chốt: 14/12/2026, trước khi chạy. Quy tắc chung như [`00-protocol.md`](00-protocol.md).
 
 ## R7. Test cực trị trong generator (sửa điểm yếu R2 tìm ra)
 
@@ -26,7 +26,7 @@ Ngày chốt: 14/12/2026, trước khi chạy. Quy tắc chung như [`00-protoco
 ## R8b. Lỗi tự nhiên trên đề rất khó (15/12/2026, chốt trước khi chạy)
 
 - Bối cảnh: R8 chỉ có 2 lỗi tự nhiên trên 10 đề, dưới ngưỡng 3 nên không kết luận.
-- Mẫu mới: 20 yêu cầu chưa dùng trong `evaluation/generate/requests-r8b.json` (độ khó 2600–3200, tag nâng cao như flow, suffix automaton, FFT, HLD). `PROBLEM_LANGUAGE=vi`, prompt có quy tắc R7. Trần chi phí 3 USD (Long duyệt 15/12).
+- Mẫu mới: 20 yêu cầu chưa dùng trong `evaluation/generate/requests-r8b.json` (độ khó 2600–3200, tag nâng cao như flow, suffix automaton, FFT, HLD). `PROBLEM_LANGUAGE=vi`, prompt có quy tắc R7.
 - Quy trình và cách đếm giống R8: tối đa 2 lần `revision`; đề lỗi schema hoặc từ chối không sửa được, đếm riêng.
 - Kết luận chính chỉ dựa trên R8b (mẫu mới):
   - **Đạt:** ≥ 3 đề hỏng tự nhiên **và** ≥ 50% số đó qua đủ 7 kiểm tra sau tối đa 2 lần sửa.

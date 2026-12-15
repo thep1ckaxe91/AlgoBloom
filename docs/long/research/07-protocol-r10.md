@@ -1,6 +1,6 @@
 # Protocol R10: trọng tài vét cạn viết mù, đo bằng lỗi cấy vào (chốt trước khi chạy)
 
-Ngày 15/12/2026. Long duyệt, trần chi phí 3 USD, dừng ở 2,85. Bối cảnh và lựa chọn thiết kế: `06-quy-trinh-kiem-chung.md`.
+Ngày 15/12/2026. Long duyệt, có trần chi phí. Bối cảnh và lựa chọn thiết kế: `06-quy-trinh-kiem-chung.md`.
 
 ## Câu hỏi
 
@@ -85,7 +85,7 @@ Lỗi đã biết trước được cấy bằng script cố định, không do 
 - **Đạt:**
   - đưa trọng tài vào AI Service thành endpoint riêng (không đụng `generate-problem`, hợp đồng 0.7.0 chỉ thêm);
   - đề xuất Judge chạy nó ở bước verify (Nam);
-  - chạy R11 (kho case cho vòng sửa đề, trần 12 USD đã duyệt).
+  - chạy R11 (kho case cho vòng sửa đề, trần chi phí đã duyệt).
 - **Không đạt:** báo cáo lớp nào yếu. Không đưa vào sản phẩm, không chạy R11 theo thiết kế này.
 
 ## Cách chạy

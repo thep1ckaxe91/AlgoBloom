@@ -1,6 +1,6 @@
 # Protocol R11: kho case cho vòng sửa đề (chốt trước khi chạy)
 
-Ngày 15/12/2026. Long duyệt, trần chi phí 12 USD, dừng ở 11,85. Chỉ chạy nếu R10 đạt (`07-protocol-r10.md`). Hợp đồng 0.7.0: trường tuỳ chọn `revision.hints`.
+Ngày 15/12/2026. Long duyệt, có trần chi phí. Chỉ chạy nếu R10 đạt (`07-protocol-r10.md`). Hợp đồng 0.7.0: trường tuỳ chọn `revision.hints`.
 
 ## Câu hỏi
 

@@ -4,7 +4,7 @@ Protocol: `07-protocol-r10.md`, `08-protocol-r11.md`, cả hai chốt trước k
 
 ## R10: trọng tài vét cạn viết mù. **Đạt**
 
-Mẫu 50 đề đã lưu (24 `any_valid`, 26 `exact`), mỗi đề 1 lượt gọi. Chi phí 0,69 USD, khoảng 0,014 USD mỗi đề.
+Mẫu 50 đề đã lưu (24 `any_valid`, 26 `exact`), mỗi đề 1 lượt gọi.
 
 | Chỉ số | Trọng tài | Kiểm tra cũ (cùng đột biến) | Ngưỡng |
 |---|---|---|---|
@@ -57,7 +57,6 @@ Mẫu 50 đề đã lưu (24 `any_valid`, 26 `exact`), mỗi đề 1 lượt g�
   - mỗi lần sửa nhận ghi chú của trọng tài, gồm test nhỏ nhất gây lệch;
   - nhánh có gợi ý nhận thêm 2 bản sửa đúng từ kho, lấy ở các vòng trước;
   - 5 ca không dựng được bằng chứng; 3 lần gọi lỗi (2 timeout, 1 output sai schema).
-- **Chi phí:** 7,88 USD.
 
 | Giả thuyết | Có gợi ý | Không gợi ý | Kết quả |
 |---|---|---|---|
@@ -94,7 +93,3 @@ Có 30 bản bị loại trên 164 lần sửa có kết quả (cả 4 vòng):
 1. Gateway gọi `revision` với ghi chú của trọng tài, **không gửi `revision.hints`**. Trường này giữ trong hợp đồng 0.7.0 (tuỳ chọn, không ảnh hưởng gì khi không gửi).
 2. Gateway (hoặc AI Service) **từ chối bản sửa có đổi đề**, gồm đề bài, định dạng, ràng buộc và sample, rồi chuyển giáo viên. Không có bước này, gần 1/5 số đề "đã sửa" sẽ là đề khác với đề đã duyệt.
 3. Kho case vẫn dùng cho định tuyến (tỉ lệ lỗi theo mã và theo tag) và hồi quy, không dùng làm gợi ý trong prompt.
-
-## Tổng chi phí nghiên cứu
-
-12,18 USD (đến R9c) + 0,69 (R10) + 7,88 (R11) = **20,75 USD**.

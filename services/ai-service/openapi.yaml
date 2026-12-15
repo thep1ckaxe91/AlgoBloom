@@ -398,7 +398,7 @@ paths:
         - `brute_cpp` against the reference (or `valid_py` against the checker on edits of the reference
           output); any disagreement sends the problem to teacher review with the smallest such test.
 
-        Live result (15/12, 50 stored problems, 0.69 USD): detected 89/95 seeded checker bugs (old checks
+        Live result (15/12, 50 stored problems): detected 89/95 seeded checker bugs (old checks
         56/95) and 69/75 seeded reference bugs (samples 60/75); 1/50 false alarm; found real defects in
         9/50 problems that had passed every check.
       operationId: testOracle

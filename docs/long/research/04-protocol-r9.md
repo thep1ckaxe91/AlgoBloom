@@ -58,7 +58,7 @@ Nếu chạm trần chi phí giữa chừng: kết luận trên các đề đã 
 - Mẫu mới: `evaluation/generate/requests-r9b.json`, 19 yêu cầu chưa dùng, tất cả gửi `output_kinds: ["exact","any_valid","float"]` (chỉ nhánh B):
   - 15 `multi`, thuộc các dạng mà model đã khai `any_valid` ở R9 (2-SAT, xây dựng, dựng cây, truy vết DP, hoán vị) và vài dạng cùng họ (tô màu, đường Euler, matching);
   - 4 `float`.
-- Trần chi phí 3 USD (Long duyệt 15/12). Bộ theo dõi dừng ở 2,85 USD để tổng không vượt 3.
+- Có trần chi phí (Long duyệt 15/12).
 - Ngưỡng giống nhánh B của R9:
   - dưới 5 đề `any_valid`: không kết luận;
   - **đạt** khi ≥ 70% số đề `any_valid` qua đủ 9 kiểm tra và điều kiện 3, 4.
@@ -80,7 +80,7 @@ Nếu chạm trần chi phí giữa chừng: kết luận trên các đề đã 
   - sandbox có stack như Judge (commit "give sandboxed programs the stack the Judge gives them");
   - schema gửi model có một biến thể cho mỗi loại, bắt buộc `checker_code` hoặc `float_precision` (commit "one schema variant per allowed output kind").
 - Mẫu mới: `evaluation/generate/requests-r9c.json`, 19 yêu cầu chưa dùng (15 `multi`, 4 `float`), tất cả gửi `output_kinds: ["exact","any_valid","float"]`, `PROBLEM_LANGUAGE=vi`.
-- Trần chi phí 3 USD (Long duyệt 15/12), dừng ở 2,85.
+- Có trần chi phí (Long duyệt 15/12).
 - Điều kiện 1, 2, 3 giữ nguyên. **Điều kiện 4 tách đôi:** mỗi lời giải sai hợp lệ phải bị loại ở ít nhất một test, **hoặc** in đúng output reference trên mọi test.
   - Ca in đúng output reference được tính là "test không chạm tới lỗi": đó là độ mạnh của test, không phải lỗi checker, và được báo cáo riêng.
   - Ca lời giải sai in output khác reference mà checker vẫn chấp nhận thì vẫn tính là trượt (thận trọng, vì không tự kiểm được đó có phải đáp án hợp lệ không).

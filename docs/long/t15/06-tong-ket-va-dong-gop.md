@@ -30,7 +30,6 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
   - Prompt injection: 3 ca trên cùng một bài, model không làm theo lệnh chèn vào; vài câu hỏi gợi ý còn khá sát cách giải, cần người chấm (`evaluation/results/2026-12-01-prompt-injection/`).
   - Chấm gợi ý 2 người (Long = A, Nam = B, 27 gợi ý, `review.json`): lộ lời giải 0/27, chẩn đoán đúng 27/27, hữu ích mức 2 ở 25/27 (92,6%), mức 1 ở 2/27. 5 ca lệch được chốt chung trên #49.
   - Tiếng Việt (12/12): gợi ý 26/27 có trả lời, 26/26 bằng tiếng Việt, Big-O đúng 26/26, cờ lộ 0/16; đề 10/10 qua đủ 7 kiểm tra, 5/5 phần chữ bằng tiếng Việt.
-  - Chi phí OpenRouter: khoảng 2,5 USD đến 01/12 (theo trang tài khoản OpenRouter, không có file trong repo) 0,85 USD ngày 12/12 và 12,18 USD ngày 14–15/12 cho các thí nghiệm nghiên cứu (theo chênh lệch usage của key).
   - Nghiên cứu (14/12, ngưỡng chốt trước): lời giải đối kháng, tự sửa đề và coverage thành feature; quy tắc test cực trị nâng tỉ lệ lời giải sai bị test bắt từ 6/9 lên 8/9 (`docs/long/research/`).
 
 ## 2. Hạn chế còn lại

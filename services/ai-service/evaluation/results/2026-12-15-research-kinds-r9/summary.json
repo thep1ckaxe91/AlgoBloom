@@ -5,7 +5,7 @@
     "problem_language": "vi",
     "commit": "a90cdff (harness at start; commits made during the run touched docs, the contract version string and other results only)",
     "concurrency": 3,
-    "stopped": "spend cap 2.50 USD hit; final spend 2.61 USD (the watcher polls every 15 s)",
+    "stopped": "spend cap hit",
     "completed": "29/33",
     "missing": [
       "C:two-pointers-1500",

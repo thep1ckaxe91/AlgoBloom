@@ -7,7 +7,6 @@ Ngày 15/12/2026. Phần AI Service (Long) đã xong ở hợp đồng 0.7.0, m�
 1. **Gateway** gọi `generate-problem` như hiện nay.
 2. **Gateway** gọi `POST /internal/ai/test-oracle` với `{"problem": <đề vừa sinh>}`.
    - Nhận về `validator_py`, `small_max_n`, và `brute_cpp` (đề `exact`, `float`) hoặc `valid_py` (đề `any_valid`).
-   - Chi phí khoảng 0,014 USD mỗi đề (R10).
    - Gắn các trường này vào verify job.
 3. **Judge**, ở bước verify:
    - chạy `validator_py` trên mọi input đã sinh;

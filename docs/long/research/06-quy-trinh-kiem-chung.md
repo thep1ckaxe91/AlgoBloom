@@ -19,7 +19,7 @@ Ký hiệu: **[BC]** có bằng chứng (số đo nội bộ hoặc nguồn đã
 - Đề xuất R10 đổi cách đo: không đòi checker hoàn hảo, mà đo **khả năng phát hiện lỗi đã biết trước**.
   - Lỗi biết trước được tạo bằng cách cấy lỗi (mutation) vào reference và checker.
   - Trọng tài mới là vét cạn viết "mù": model chỉ thấy đề bài, không thấy reference.
-  - Chạy trên 50 đề đã lưu, không sinh đề mới. Ước 1,5–2,5 USD, đề xuất trần 3 USD.
+  - Chạy trên 50 đề đã lưu, không sinh đề mới.
 
 ## 1. Bằng chứng nội bộ (R7 → R9c)
 
@@ -135,8 +135,8 @@ Có 5 lớp, mỗi lớp bắt một loại lỗi khác nhau:
 | 4. Giáo viên duyệt (đã có) | Mọi đề | Không | Đề có cờ hiện cảnh báo và test gây lệch. Đề `any_valid` luôn phải duyệt checker |
 
 - **Chi phí** **[SL, ước từ số nội bộ]**:
-  - R9c tốn 2,32 USD cho 19 yêu cầu, tức khoảng 0,12 USD mỗi đề, gồm sinh đề, 3 lời giải đối kháng và đôi khi một lần `revision`;
-  - mỗi tầng 1 hoặc 2 thêm một lượt gọi, khoảng 0,02–0,05 USD;
+  - hiện tại mỗi đề gồm lượt sinh đề, lời giải đối kháng và đôi khi một lần `revision`;
+  - mỗi tầng 1 hoặc 2 thêm một lượt gọi model;
   - thời gian sandbox thêm vài giây mỗi đề.
 - **Việc của Judge (Nam), đề xuất:** đã có `05-ban-giao-checker.md`; thêm việc chạy `validator_code` khi tạo test nếu nhóm muốn.
 - **Việc của Gateway (Khánh), đề xuất:** hiện cờ và test gây lệch ở màn duyệt của giáo viên; chỉ gửi `output_kinds` khi Judge sẵn sàng.
@@ -145,10 +145,10 @@ Có 5 lớp, mỗi lớp bắt một loại lỗi khác nhau:
 
 | Phương án | Bắt được | Bỏ sót | Chi phí mỗi đề | Cài đặt | Ai làm |
 |---|---|---|---|---|---|
-| A. Hiện tại: 7/9 kiểm tra và lời giải đối kháng | Lỗi compile, sample lệch, test yếu (một phần) | Reference sai mà sample cũng sai giống; checker sai khi lời giải đối kháng cũng sai | ~0,12 USD (có đối kháng) | Đã có | Long |
+| A. Hiện tại: 7/9 kiểm tra và lời giải đối kháng | Lỗi compile, sample lệch, test yếu (một phần) | Reference sai mà sample cũng sai giống; checker sai khi lời giải đối kháng cũng sai | Lượt sinh đề + lượt đối kháng | Đã có | Long |
 | B. Validator input | Generator vi phạm ràng buộc | Validator cũng hiểu sai ràng buộc | +1 trường trong lượt sinh, ~0 | Nhỏ: hợp đồng thêm trường, sandbox chạy | Long; Judge tuỳ chọn (Nam) |
-| C. Vét cạn mù N nhỏ, đề `exact` | Reference sai logic, hiểu đề khác brute | Lỗi chỉ ở N lớn; hiểu sai giống nhau | +0,02–0,05 USD | Trung bình | Long |
-| D. Trọng tài `brute_valid` và output biến đổi, đề `any_valid` | Checker quá dễ hoặc quá khó trên N nhỏ | Lỗi checker chỉ ở N lớn; trọng tài hiểu sai giống checker | +0,02–0,05 USD | Trung bình | Long |
+| C. Vét cạn mù N nhỏ, đề `exact` | Reference sai logic, hiểu đề khác brute | Lỗi chỉ ở N lớn; hiểu sai giống nhau | +1 lượt gọi model | Trung bình | Long |
+| D. Trọng tài `brute_valid` và output biến đổi, đề `any_valid` | Checker quá dễ hoặc quá khó trên N nhỏ | Lỗi checker chỉ ở N lớn; trọng tài hiểu sai giống checker | +1 lượt gọi model | Trung bình | Long |
 | E. Mutation testing (đo bộ kiểm) | Đo được B–D bắt bao nhiêu lỗi | Đột biến tương đương; lỗi lớn kiểu hiểu sai đề | 0 (offline) | Trung bình | Long |
 | F. Mẫu giá trị + chứng chỉ | Checker đơn giản hơn, giá trị so token | Giá trị tối ưu sai trong reference | 0 | Nhỏ (prompt) | Long |
 | G. Nhiều checker ứng viên, chọn theo tập gắn nhãn | Checker lỗi ngẫu nhiên | Lỗi chung của mọi ứng viên | +2 checker mỗi đề | Trung bình | Long, sau R10 |
@@ -204,8 +204,7 @@ Có 5 lớp, mỗi lớp bắt một loại lỗi khác nhau:
 - **Không đạt:** giữ nguyên; báo cáo lớp nào yếu.
 
 **Chi phí:**
-- 50 lượt gọi trọng tài, ước 1,5–2,5 USD;
-- đề xuất trần 3 USD, dừng ở 2,85;
+- 50 lượt gọi trọng tài, trong trần đã duyệt;
 - đột biến và sandbox chạy offline, không tốn phí.
 
 **Không thuộc R10:**

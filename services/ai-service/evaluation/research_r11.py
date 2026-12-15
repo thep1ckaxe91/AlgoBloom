@@ -41,7 +41,7 @@ CHECK_NAME = "oracle_agrees"
 HELD_OUT = {"exact": "relational", "any_valid": "flip_compare"}
 ROUNDS = 4  # round 0 warms the store up (no-hint arm only); rounds 1-3 run both arms on the same cases
 PLAN_SEED = 11
-MAX_CASES = 100  # 25 warm-up revisions + 2 x 75 paired ones = 175 model calls, inside the 12 USD cap
+MAX_CASES = 100  # 25 warm-up revisions + 2 x 75 paired ones = 175 model calls, inside the approved cap
 CONCURRENCY = 3
 SPEC_FIELDS = ("statement_md", "input_format_md", "output_format_md", "constraints_md")
 NOTE_INPUT = 180

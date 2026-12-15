@@ -1,6 +1,6 @@
 # Kết quả bổ sung: R7, R8, R8b, R9, R9b và R9c (14–15/12/2026)
 
-Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước khi chạy (commit "docs(long): pre-register R7 …", trước mọi commit kết quả). Hai lần chạy ghi commit `34b4760` (R7) và `a2a4055` (R8) của nhánh trước khi rebase; code giống hệt các commit cùng tên trên nhánh này. Chi phí: R7 0,63 USD (trần 1,5), R8 1,14 USD (trần 2).
+Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước khi chạy (commit "docs(long): pre-register R7 …", trước mọi commit kết quả). Hai lần chạy ghi commit `34b4760` (R7) và `a2a4055` (R8) của nhánh trước khi rebase; code giống hệt các commit cùng tên trên nhánh này.
 
 | Hướng | Kết quả | Thay đổi |
 |---|---|---|
@@ -65,7 +65,7 @@ Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước kh
 
 Protocol: [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9/`.
 
-- Lần chạy chạm trần chi phí và dừng sau 29/33 yêu cầu: nhánh C thiếu 4 đề. Chi 2,61 USD (trần 2,5; bộ theo dõi kiểm 15 giây một lần nên vượt 0,11).
+- Lần chạy chạm trần chi phí và dừng sau 29/33 yêu cầu: nhánh C thiếu 4 đề.
 - `summary.json` tính lại từ `kinds.jsonl` bằng cùng hàm `summarize_kinds`.
 
 | Nhánh | Kết quả | Ngưỡng | Kết luận |
@@ -98,7 +98,7 @@ Protocol: [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. 
 
 Protocol: mục R9b trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9b/`.
 
-19 yêu cầu mới, đều cho phép mọi loại. Chạy hết, không chạm trần; chi 2,41 USD.
+19 yêu cầu mới, đều cho phép mọi loại. Chạy hết, không chạm trần.
 
 - Khai loại:
   - 10 `any_valid`, 5 `exact`, 0 `float`;
@@ -139,7 +139,7 @@ Riêng phần checker:
 
 ## R9c. Sửa stack và schema, đo lại
 
-Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9c/`. Chi 2,32 USD.
+Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9c/`.
 
 **Trước khi chạy: chạy lại offline trên 14 đề cũ** (`recheck.jsonl` trong thư mục R9 và R9b; chỉ là khám phá vì cùng mẫu):
 - Sandbox có stack 8 MB, còn Judge cho stack tới giới hạn bộ nhớ: đệ quy sâu 10^6 tầng crash trong sandbox nhưng AC trên Judge. Đã sửa.
@@ -178,9 +178,3 @@ Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trư�
   - test thường không chạm tới lỗi của lời giải sai.
   Muốn đo được chất lượng checker cần một trọng tài tốt hơn, ví dụ lời giải vét cạn cho N nhỏ như đã làm tay ở R8b. Đó là một dự án riêng.
 - **Hướng dùng thực tế nếu nhóm muốn bật sớm:** Judge nạp checker (`05-ban-giao-checker.md`), còn đề `any_valid` bắt buộc qua giáo viên duyệt trước khi publish. Bộ đánh giá hiện có (9 kiểm tra và lời giải đối kháng) dùng làm cảnh báo cho giáo viên, không dùng làm cổng tự động.
-
-## Tổng chi phí
-
-- 14/12: R2 0,23 + R3 0,53 + R7 0,63 + R8 1,14 = 2,53 USD.
-- 15/12: R8b 2,31 USD (trần 3), R9 2,61 USD (trần 2,5), R9b 2,41 USD (trần 3), R9c 2,32 USD (trần 3).
-- Tổng: **12,18 USD**.
