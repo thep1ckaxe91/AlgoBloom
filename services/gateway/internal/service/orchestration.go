@@ -464,23 +464,10 @@ func (o *Orchestrator) HandleVerifyResult(ctx context.Context, msg gwredis.Verif
 	if o.orchStore == nil {
 		return fmt.Errorf("orchestration store is not configured")
 	}
-
-	completedAt := parseCompletedAt(msg.CompletedAt, o.now())
-	resultMap := map[string]any{
-		"verified":           msg.Verified,
-		"tiers_passed":       countPassedBenchmarks(msg.SubtaskBenchmarks),
-		"subtask_benchmarks": msg.SubtaskBenchmarks,
+	if o.verifyStateEnabled() {
+		return o.handleVerifyWithState(ctx, msg)
 	}
-	return o.orchStore.ApplyVerifyResult(ctx, repo.ApplyVerifyResultParams{
-		JobID:        msg.JobID,
-		ProblemID:    msg.ProblemID,
-		Verified:     msg.Verified,
-		StoragePath:  msg.StoragePath,
-		Result:       resultMap,
-		ErrorCode:    msg.ErrorCode,
-		ErrorMessage: msg.ErrorMessage,
-		CompletedAt:  completedAt,
-	})
+	return o.applyVerifyResult(ctx, msg, nil)
 }
 
 // HandleJudgeResult persists a judge_results message from Redis Streams to PostgreSQL.

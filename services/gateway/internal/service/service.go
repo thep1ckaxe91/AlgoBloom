@@ -144,6 +144,7 @@ type Orchestrator struct {
 	genSem           chan struct{}
 	now              func() time.Time
 	oracle           oracleConfig
+	revision         revisionConfig
 }
 
 // NewOrchestrator creates an Orchestrator backed by ReadStore.
