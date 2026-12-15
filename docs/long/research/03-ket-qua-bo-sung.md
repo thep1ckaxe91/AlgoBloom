@@ -162,7 +162,7 @@ Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trư�
 | `constructive-graphs-2100` | checker từ chối lời giải "đúng" | Lời giải "đúng" sai: cây 4 đỉnh cần 2 cặp, nó in 1 đường. Checker đúng |
 | `matching-2000` | lời giải đúng `TLE` | Lỗi chương trình |
 | `2sat-1900` | output mẫu lệch ở lần đầu, sửa xong sau 1 lần `revision` | Không chạy lời giải đối kháng sau khi sửa |
-| `constructive-bitmasks-1900`, `tree-construct-1600` | lời giải sai in output khác reference, checker chấp nhận | Chưa kiểm: có thể là đáp án hợp lệ (như `dp-restore-1600`), có thể checker quá dễ |
+| `constructive-bitmasks-1900`, `tree-construct-1600` | lời giải sai in output khác reference, checker chấp nhận | Đọc tay checker (15/12, sau khi chạy): kiểm đủ tính hợp lệ (hoán vị và AND > 0; đường đi đơn, phủ mỗi cạnh đúng một lần, K bằng reference). Output được chấp nhận là đáp án hợp lệ; lỗi của lời giải sai (N = 1; ghép đường ngược chiều) không bị test chạm tới. Checker đúng |
 
 ## Kết luận về đề nhiều đáp án (R9, R9b, R9c)
 
@@ -170,7 +170,8 @@ Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trư�
 - **24 đề `any_valid` qua 3 lần đo:**
   - checker từ chối output hỏng 24/24;
   - chưa có lần nào checker sai **đã được xác nhận**: 2 lần "từ chối lời giải đúng" đều là lời giải đó sai;
-  - còn 2 ca chấp nhận output khác reference chưa kiểm.
+  - 2 ca chấp nhận output khác reference ở R9c: đọc tay thì checker kiểm đủ, output đó hợp lệ.
+  - Nếu trọng tài là kiểm tay thay cho lời giải đối kháng (sau khi chạy, không thay kết quả theo protocol): R9c không có đề nào trượt vì checker.
 - **So token sẽ chấm sai lời giải đúng ở 8/24 đề.** Đây là lý do vấn đề cần được giải quyết.
 - **Vì sao không đạt ngưỡng:** 4 điều kiện dựa vào lời giải đối kháng và test ngẫu nhiên để làm trọng tài, mà chính chúng không đủ tin cậy:
   - lời giải "đúng" độc lập sai hoặc chậm ở 3/10 đề R9c;
