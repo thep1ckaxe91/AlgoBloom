@@ -1,0 +1,9 @@
+archive: data.zip
+checker:
+  name: floats
+  args:
+    precision: 6
+test_cases:
+- batched:
+  - {in: 1.1.in, out: 1.1.out}
+  points: 100
