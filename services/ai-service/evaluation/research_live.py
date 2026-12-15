@@ -41,6 +41,7 @@ REQUESTS = HERE / "generate" / "requests.json"
 HARD_REQUESTS = HERE / "generate" / "requests-hard.json"
 R9_REQUESTS = HERE / "generate" / "requests-r9.json"
 R9B_REQUESTS = HERE / "generate" / "requests-r9b.json"
+R9C_REQUESTS = HERE / "generate" / "requests-r9c.json"
 ALL_KINDS = list(outputs.KINDS)
 MAX_REVISIONS = 2
 FAULTS = ("sample_output", "tier_time_limit", "reference_compile")
@@ -374,7 +375,7 @@ def summarize_natural(records: list[dict]) -> dict:
 
 def r9_request(rec: dict) -> dict:
     """The request a stored R9/R9b record was generated for."""
-    for path in (R9_REQUESTS, R9B_REQUESTS, REQUESTS):
+    for path in (R9_REQUESTS, R9B_REQUESTS, R9C_REQUESTS, REQUESTS):
         for item in json.loads(path.read_text(encoding="utf-8")):
             if item["id"] == rec["id"]:
                 kinds = {"output_kinds": ALL_KINDS} if rec.get("arm") == "B" else {}
@@ -463,6 +464,22 @@ def _correct_failure(rec: dict) -> str | None:
     return "program"
 
 
+def _wrong_rejected_or_unreached(rec: dict) -> bool:
+    """R9c condition 4: each valid wrong program fails some test, or prints the reference's output on
+    every test (the tests never reach its bug: test strength, not the checker). A wrong program whose
+    output differs from the reference's and is accepted still counts against the checker."""
+    for s in rec.get("solutions", []):
+        if s["kind"] != "wrong" or not (s.get("compiles") and s.get("passes_samples")) or s.get("killed"):
+            continue
+        if any(t.get("exact") == "WA" for t in s.get("tests", [])):
+            return False
+    return True
+
+
+def _unreached(rec: dict) -> bool:
+    return _wrong_rejected_or_unreached(rec) and not _wrong_rejected(rec)
+
+
 def _exact_would_reject_correct(rec: dict) -> bool:
     return any(s["kind"] == "correct" and not s.get("killed") and
                any(t.get("exact") == "WA" for t in s.get("tests", [])) for s in rec.get("solutions", []))
@@ -475,6 +492,8 @@ def summarize_kinds(records: list[dict]) -> dict:
     any_valid = [r for r in arm["B"] if r.get("output_kind") == "any_valid"]
     all_four = [r for r in any_valid if r.get("passes_checks") and r.get("solutions") is not None
                 and _correct_accepted(r) and _wrong_rejected(r)]
+    all_four_r9c = [r for r in any_valid if r.get("passes_checks") and r.get("solutions") is not None
+                    and _correct_accepted(r) and _wrong_rejected_or_unreached(r)]
     floats = [r for r in arm["B"] if r.get("output_kind") == "float"]
     revised = [r for r in any_valid if "revision" in r]
     res: dict[str, Any] = {
@@ -493,6 +512,8 @@ def summarize_kinds(records: list[dict]) -> dict:
             "checker_rejects_corrupted": sum(bool(r.get("checks", {}).get("checker_rejects_corrupted"))
                                              for r in any_valid),
             "all_four": scoring.rate(len(all_four), len(any_valid)),
+            "all_four_r9c": scoring.rate(len(all_four_r9c), len(any_valid)),
+            "wrong_unreached_by_tests": sum(_unreached(r) for r in any_valid),
             "exact_would_reject_correct": sum(_exact_would_reject_correct(r) for r in any_valid),
             "correct_not_accepted_because": _count(f for r in any_valid if (f := _correct_failure(r))),
             "invalid_kind": sum(any(d.get("field") == "output_kind" for d in r.get("error", {}).get("details", []))
@@ -515,7 +536,10 @@ def summarize_kinds(records: list[dict]) -> dict:
               else "PASS" if (b["all_four"]["pct"] or 0) >= 70 else "FAIL"),
         "C": "PASS" if c["passes_checks"]["count"] >= 9 else "FAIL",
     }
-    res["verdict"] = {k: v for k, v in verdict.items() if arm[k]}  # only arms that ran
+    if arm["B"]:  # R9c judges arm B with condition 4 split (see 04-protocol-r9.md)
+        verdict["B_r9c"] = ("INCONCLUSIVE (fewer than 5 any_valid)" if b["any_valid"] < 5
+                            else "PASS" if (b["all_four_r9c"]["pct"] or 0) >= 70 else "FAIL")
+    res["verdict"] = {k: v for k, v in verdict.items() if arm.get(k[0]) and (k[0] != "B" or arm["B"])}
     return res
 
 

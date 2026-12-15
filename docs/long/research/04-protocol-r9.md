@@ -70,3 +70,27 @@ Nếu chạm trần chi phí giữa chừng: kết luận trên các đề đã 
 - Quyết định:
   - R9b đạt: đề xuất Judge nạp checker và Gateway gửi `output_kinds` (chỉ khi request gửi `any_valid`) khi Judge sẵn sàng.
   - Không đạt hoặc không kết luận: giữ "chưa dùng".
+
+## R9c (15/12/2026, chốt trước khi chạy)
+
+- Bối cảnh: R9b không đạt (4/10). Chạy lại offline trên 14 đề `any_valid` cũ (`evaluation/recheck_kinds.py`, không gọi model; chỉ là khám phá vì cùng mẫu) cho thấy:
+  - mọi ca crash là do sandbox chỉ có stack 8 MB, trong khi Judge cho stack tới giới hạn bộ nhớ. Sau khi sửa, lời giải đúng được chấp nhận 13/13;
+  - 5 lời giải sai còn lọt đều do test không chạm tới lỗi: 4 ca in đúng output reference trên mọi test, 1 ca in đáp án hợp lệ trên cả 32 test kiểm tay.
+- Thay đổi so với R9b:
+  - sandbox có stack như Judge (commit "give sandboxed programs the stack the Judge gives them");
+  - schema gửi model có một biến thể cho mỗi loại, bắt buộc `checker_code` hoặc `float_precision` (commit "one schema variant per allowed output kind").
+- Mẫu mới: `evaluation/generate/requests-r9c.json`, 19 yêu cầu chưa dùng (15 `multi`, 4 `float`), tất cả gửi `output_kinds: ["exact","any_valid","float"]`, `PROBLEM_LANGUAGE=vi`.
+- Trần chi phí 3 USD (Long duyệt 15/12), dừng ở 2,85.
+- Điều kiện 1, 2, 3 giữ nguyên. **Điều kiện 4 tách đôi:** mỗi lời giải sai hợp lệ phải bị loại ở ít nhất một test, **hoặc** in đúng output reference trên mọi test.
+  - Ca in đúng output reference được tính là "test không chạm tới lỗi": đó là độ mạnh của test, không phải lỗi checker, và được báo cáo riêng.
+  - Ca lời giải sai in output khác reference mà checker vẫn chấp nhận thì vẫn tính là trượt (thận trọng, vì không tự kiểm được đó có phải đáp án hợp lệ không).
+- **Ngưỡng:** dưới 5 đề `any_valid` thì không kết luận; **đạt** khi ≥ 70% số đề `any_valid` qua đủ 9 kiểm tra, điều kiện 3 và điều kiện 4 bản tách (`all_four_r9c`).
+- Chỉ báo cáo:
+  - điều kiện 4 gốc (`all_four`) để so với R9b;
+  - số ca test không chạm tới lỗi;
+  - đầu ra hỏng schema (kỳ vọng 0);
+  - đề `float`;
+  - tỉ lệ qua 7 kiểm tra của đề `exact`.
+- Quyết định:
+  - **Đạt:** `any_valid` sẵn sàng phía AI. Đề xuất Nam nạp checker và Khánh gửi `output_kinds` khi Judge sẵn sàng. Độ mạnh của test là việc riêng.
+  - **Không đạt / không kết luận:** giữ "chưa dùng".

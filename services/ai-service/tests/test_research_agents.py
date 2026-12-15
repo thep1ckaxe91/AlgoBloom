@@ -177,9 +177,19 @@ def test_requests_option_is_for_natural_and_kinds_only():
 def test_request_files_are_disjoint():
     gen = research_live.HERE / "generate"
     files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json", research_live.R9_REQUESTS,
-             research_live.R9B_REQUESTS]
+             research_live.R9B_REQUESTS, research_live.R9C_REQUESTS]
     ids = [pid for f in files for pid, _ in research_live._requests(f)]
-    assert len(ids) == len(set(ids)) == 72
+    assert len(ids) == len(set(ids)) == 91
+
+
+def test_r9c_condition_four_separates_unreached_bugs():
+    def rec(exact):
+        wrong = _sol("wrong", killed=False) | {"tests": [{"status": "OK", "exact": exact}]}
+        return _r9("B", "any_valid") | {"solutions": [wrong, _sol("slow", killed=True), _sol("correct")]}
+    res = research_live.summarize_kinds([rec("OK")] * 4 + [rec("WA")])
+    b = res["B_checker"]
+    assert b["all_four"]["count"] == 0 and b["all_four_r9c"]["count"] == 4 and b["wrong_unreached_by_tests"] == 4
+    assert res["verdict"] == {"B": "FAIL", "B_r9c": "PASS"}  # 4/5 = 80%
 
 
 def test_r9b_plan_is_arm_b_only_and_summary_skips_missing_arms():
@@ -189,7 +199,7 @@ def test_r9b_plan_is_arm_b_only_and_summary_skips_missing_arms():
     records += [{"arm": "B", "id": "z", "group": "multi", "outcome": "INVALID_MODEL_OUTPUT",
                  "error": {"details": [{"field": "output_kind", "reason": "x"}]}}]
     res = research_live.summarize_kinds(records)
-    assert res["verdict"] == {"B": "PASS"} and res["B_checker"]["invalid_kind"] == 1
+    assert res["verdict"] == {"B": "PASS", "B_r9c": "PASS"} and res["B_checker"]["invalid_kind"] == 1
     assert res["B_checker"]["correct_not_accepted_because"] == {"program": 1}
 
 
@@ -221,7 +231,7 @@ def test_summarize_kinds_verdicts():
     b = res["B_checker"]
     assert b["any_valid"] == 7 and b["all_four"]["count"] == 5 and b["exact_would_reject_correct"] == 5
     assert b["revised_after_failed_checks"] == "1/1" and b["kinds_float_group"] == {"float": 3}
-    assert res["verdict"] == {"A": "PASS", "B": "PASS", "C": "PASS"}  # 5/7 = 71%
+    assert res["verdict"] == {"A": "PASS", "B": "PASS", "C": "PASS", "B_r9c": "PASS"}  # 5/7 = 71%
     few = research_live.summarize_kinds([_r9("B", "any_valid")] * 4)
     assert few["verdict"]["B"].startswith("INCONCLUSIVE")
 
