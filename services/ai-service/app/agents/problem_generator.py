@@ -42,13 +42,29 @@ def _plain(reason: str) -> str:
     return " ".join(_CONTROL_RE.sub(" ", reason).split())
 
 
+_KIND_FIELDS = {"float": "float_precision", "any_valid": "checker_code"}
+
+
+def _allowed_kinds(request: dict[str, Any]) -> tuple[str, ...]:
+    return tuple(k for k in ("exact", "any_valid", "float") if k in (request.get("output_kinds") or ["exact"]))
+
+
 @cache
-def _model_output_schema() -> dict[str, Any]:
-    """What the model may return: a problem or a refusal. Shared, read-only."""
-    return {"anyOf": [output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED), UNSATISFIABLE_SCHEMA]}
+def _model_output_schema(kinds: tuple[str, ...] = ("exact",)) -> dict[str, Any]:
+    """What the model may return: a problem or a refusal. Shared, read-only.
+
+    With exact only (the default) the model sees the schema as before 0.6.0: no output_kind fields.
+    """
+    hidden = [f for k, f in _KIND_FIELDS.items() if k not in kinds]
+    if kinds == ("exact",):
+        hidden.append("output_kind")
+    problem = output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED + tuple(hidden))
+    if "output_kind" in problem["properties"]:
+        problem["properties"]["output_kind"] = dict(problem["properties"]["output_kind"], enum=list(kinds))
+    return {"anyOf": [problem, UNSATISFIABLE_SCHEMA]}
 
 
-def _kind_allowed(problem: dict[str, Any], allowed: list[str]) -> list[ErrorDetail]:
+def _kind_allowed(problem: dict[str, Any], allowed: tuple[str, ...]) -> list[ErrorDetail]:
     """The judge grades only the kinds the caller listed (default exact)."""
     kind = problem.get("output_kind", "exact")
     if kind in allowed:
@@ -71,20 +87,20 @@ class ProblemGenerator(Agent):
         return await self._ask(request, prompts.revise_user(request, previous, failures))
 
     async def _ask(self, request: dict[str, Any], user: str) -> dict[str, Any]:
+        kinds = _allowed_kinds(request)
         data = await self.ask_json(
             LLMRequest(
                 task=TASK,
-                system=prompts.generate_system(self.language),
+                system=prompts.generate_system(self.language, kinds),
                 user=user,
-                output_schema=_model_output_schema(),
+                output_schema=_model_output_schema(kinds),
             )
         )
         if data.get("unsatisfiable") is not None:
             self._refuse(data)
         data["model_version"] = self.llm.model_version
-        allowed = request.get("output_kinds") or ["exact"]
         self.check(schemas.GENERATE_RESPONSE, data,
-                   lambda problem: schemas.generate_business_rules(problem) + _kind_allowed(problem, allowed))
+                   lambda problem: schemas.generate_business_rules(problem) + _kind_allowed(problem, kinds))
         return data
 
     @staticmethod

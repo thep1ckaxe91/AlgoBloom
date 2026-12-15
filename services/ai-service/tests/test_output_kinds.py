@@ -7,6 +7,7 @@ import pytest
 
 from app import schemas
 from app.agents import ProblemGenerator, prompts
+from app.agents.problem_generator import _model_output_schema
 from app.errors import AIErrorCode, AIServiceError
 from app.llm_client import RetryPolicy
 from app.llm_client.mock import _fixture
@@ -85,7 +86,26 @@ def test_request_output_kinds_reach_the_model(make_client):
     assert '"output_kinds"' in llm.requests[0].user and "output_kind" not in r.json()
 
 
-def test_prompt_explains_kinds_and_the_checker_contract():
-    system = prompts.generate_system("en")
-    assert "absent means [\"exact\"]" in system and "lexicographically smallest" in system
+def test_default_prompt_and_schema_are_unchanged_by_output_kinds():
+    assert "output_kind" not in prompts.generate_system("en")
+    fields = _model_output_schema()["anyOf"][0]["properties"]
+    assert not {"output_kind", "float_precision", "checker_code"} & set(fields)
+
+
+def test_kind_rules_and_fields_follow_the_request():
+    system = prompts.generate_system("en", ("exact", "any_valid", "float"))
+    assert "lexicographically smallest" in system
     assert "checker.py <input_file> <output_file> <answer_file>" in system
+    fields = _model_output_schema(("exact", "float"))["anyOf"][0]["properties"]
+    assert fields["output_kind"]["enum"] == ["exact", "float"]
+    assert "float_precision" in fields and "checker_code" not in fields
+
+
+def test_model_sees_kind_fields_only_when_allowed():
+    llm = Scripted(_fixture("generate_problem"), _fixture("generate_problem"))
+    generator = ProblemGenerator(llm, RetryPolicy(max_retries=0, base_backoff_ms=1), 90_000)
+    asyncio.run(generator.run(GENERATE_REQUEST))
+    asyncio.run(generator.run(GENERATE_REQUEST | {"output_kinds": ["float", "exact"]}))
+    first, second = (r.output_schema["anyOf"][0]["properties"] for r in llm.requests)
+    assert "output_kind" not in first and second["output_kind"]["enum"] == ["exact", "float"]
+    assert "output_kind" not in llm.requests[0].system and "float_precision" in llm.requests[1].system
