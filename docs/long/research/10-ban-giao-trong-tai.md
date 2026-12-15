@@ -17,7 +17,7 @@ Ngày 15/12/2026. Phần AI Service (Long) đã xong ở hợp đồng 0.7.0, m�
    - lỗi sửa được thì gọi `revision`, tối đa 2 lần; bỏ bản sửa có đổi đề;
    - còn lại thì gắn tầng vàng hoặc đỏ để giáo viên xem;
    - mọi kết quả ghi vào kho case.
-5. **Giáo viên** duyệt như hiện nay. Đề có cờ hiện kèm test nhỏ nhất gây lệch.
+5. **Giáo viên** duyệt đề tầng vàng và đỏ; đề có cờ hiện kèm test nhỏ nhất gây lệch. Đây là bước mới: hiện nay `ApplyVerifyResult` (`gateway/internal/repo/orchestration.go`) chuyển đề verified thẳng sang `PUBLISHED`.
 
 ## Judge (Nam)
 
