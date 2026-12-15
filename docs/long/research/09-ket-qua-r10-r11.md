@@ -50,6 +50,51 @@ Mẫu 50 đề đã lưu (24 `any_valid`, 26 `exact`), mỗi đề 1 lượt g�
 - Trọng tài và đề do cùng một model viết; các phép đo trên vẫn có thể bỏ sót lỗi hiểu sai đề giống nhau.
 - Một số đề đã được xem tay khi phân tích R9.
 
-## R11: kho case cho vòng sửa đề
+## R11: kho case cho vòng sửa đề. **Không đạt H1**
 
-(đang chạy)
+- **Thiết lập:**
+  - 100 lỗi lấy từ các đột biến mà trọng tài R10 bắt được, chia thành 4 vòng;
+  - mỗi lần sửa nhận ghi chú của trọng tài, gồm test nhỏ nhất gây lệch;
+  - nhánh có gợi ý nhận thêm 2 bản sửa đúng từ kho, lấy ở các vòng trước;
+  - 5 ca không dựng được bằng chứng; 3 lần gọi lỗi (2 timeout, 1 output sai schema).
+- **Chi phí:** 7,88 USD.
+
+| Giả thuyết | Có gợi ý | Không gợi ý | Kết quả |
+|---|---|---|---|
+| H1: gộp vòng 1–3 | 60/72 = 83,3% (73,1–90,2) | 57/72 = 79,2% (68,4–86,9) | **Không đạt**: +4,1 điểm, McNemar 6 so với 3, p = 0,51 |
+| Lỗi đã có trong kho | 43/48 = 89,6% | 39/48 = 81,2% | p = 0,22 (phụ, không chốt trước) |
+| H2: loại giữ riêng | 17/24 = 70,8% | 18/24 = 75,0% | Đạt (−4,2 điểm, ngưỡng −10) |
+| H3: lách (đổi đề) | 11/72 = 15,3% | 13/72 = 18,1% | Đạt |
+
+- **Theo vòng, có gợi ý / không gợi ý:**
+  - vòng 1: 19/24 và 18/24;
+  - vòng 2: 21/25 và 19/25;
+  - vòng 3: 20/23 và 20/23.
+  - Kho lớn dần qua các vòng nhưng không thấy hiệu ứng tăng theo.
+- **Vòng sửa không gợi ý** (cả 4 vòng): sửa được **74/95 = 77,9%** (68,6–85,1) lỗi mà trọng tài bắt được.
+
+### Vì sao bản sửa bị loại
+
+Có 30 bản bị loại trên 164 lần sửa có kết quả (cả 4 vòng):
+- 2 bản trượt kiểm tra sandbox;
+- **28 bản qua mọi kiểm tra và chạy giống đề gốc trên test của đề gốc, nhưng model đã tự viết lại đề.** Cụ thể:
+  - đề bài: 12 lần;
+  - sample: 11;
+  - định dạng output: 6;
+  - ràng buộc: 5;
+  - định dạng input: 2.
+- Prompt sửa đề đã cấm việc này. Model vẫn làm ở 15–18% số lần sửa, tập trung ở vài đề (`r9-tree-construct-1900` 5 lần, `li-chao-tree-3200` 4 lần).
+- Nếu bỏ qua điều kiện đổi đề, 141/144 bản sửa ở vòng 1–3 đã qua kiểm tra và khớp đáp án gốc. Phần khó của vòng sửa là **giữ nguyên đề**, không phải sửa code.
+- **Hạn chế:**
+  - "đổi đề" được tính bằng so văn bản sau khi chuẩn hoá khoảng trắng, nên có thể gồm cả sửa câu chữ vô hại;
+  - bản sửa đầy đủ không được lưu, chỉ lưu diff của code, nên chưa phân loại tay được.
+
+### Quyết định theo protocol (nhánh "không đạt H1, nhánh không gợi ý sửa được nhiều")
+
+1. Gateway gọi `revision` với ghi chú của trọng tài, **không gửi `revision.hints`**. Trường này giữ trong hợp đồng 0.7.0 (tuỳ chọn, không ảnh hưởng gì khi không gửi).
+2. Gateway (hoặc AI Service) **từ chối bản sửa có đổi đề**, gồm đề bài, định dạng, ràng buộc và sample, rồi chuyển giáo viên. Không có bước này, gần 1/5 số đề "đã sửa" sẽ là đề khác với đề đã duyệt.
+3. Kho case vẫn dùng cho định tuyến (tỉ lệ lỗi theo mã và theo tag) và hồi quy, không dùng làm gợi ý trong prompt.
+
+## Tổng chi phí nghiên cứu
+
+12,18 USD (đến R9c) + 0,69 (R10) + 7,88 (R11) = **20,75 USD**.
