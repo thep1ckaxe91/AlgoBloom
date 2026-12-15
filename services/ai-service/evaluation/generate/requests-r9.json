@@ -1,0 +1,15 @@
+[
+  {"id": "r9-2sat-2200", "group": "multi", "request": {"tags": ["2-sat", "graphs"], "difficulty": 2200, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-constructive-1600", "group": "multi", "request": {"tags": ["constructive-algorithms"], "difficulty": 1600, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9-shortest-path-1800", "group": "multi", "request": {"tags": ["graphs", "shortest-paths"], "difficulty": 1800, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-tree-construct-1900", "group": "multi", "request": {"tags": ["trees", "constructive-algorithms"], "difficulty": 1900, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-scheduling-1500", "group": "multi", "request": {"tags": ["greedy", "scheduling"], "difficulty": 1500, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9-toposort-1700", "group": "multi", "request": {"tags": ["graphs", "topological-sort"], "difficulty": 1700, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9-permutation-1500", "group": "multi", "request": {"tags": ["math", "constructive-algorithms", "permutations"], "difficulty": 1500, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9-strings-construct-1600", "group": "multi", "request": {"tags": ["strings", "constructive-algorithms"], "difficulty": 1600, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9-matching-2100", "group": "multi", "request": {"tags": ["graphs", "matchings"], "difficulty": 2100, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-dp-restore-1800", "group": "multi", "request": {"tags": ["dp", "constructive-algorithms"], "difficulty": 1800, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-geometry-float-1700", "group": "float", "request": {"tags": ["geometry"], "difficulty": 1700, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-probability-float-1900", "group": "float", "request": {"tags": ["probabilities", "dp"], "difficulty": 1900, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9-binary-search-float-1600", "group": "float", "request": {"tags": ["binary-search", "math"], "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256}}
+]

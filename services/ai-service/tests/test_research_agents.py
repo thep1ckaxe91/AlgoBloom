@@ -176,6 +176,39 @@ def test_requests_option_is_for_natural_only():
 
 def test_request_files_are_disjoint():
     gen = research_live.HERE / "generate"
-    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json"]
+    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json", research_live.R9_REQUESTS]
     ids = [pid for f in files for pid, _ in research_live._requests(f)]
-    assert len(ids) == len(set(ids)) == 40
+    assert len(ids) == len(set(ids)) == 53
+
+
+def test_r9_plan_arms():
+    plan = research_live.r9_plan()
+    arms = {a: [p for p in plan if p[0] == a] for a in "ABC"}
+    assert (len(arms["A"]), len(arms["B"]), len(arms["C"])) == (10, 13, 10)
+    assert all("output_kinds" not in req for _, _, _, req in arms["A"] + arms["C"])
+    assert all(req["output_kinds"] == ["exact", "any_valid", "float"] for _, _, _, req in arms["B"])
+
+
+def _r9(arm, kind="exact", *, passes=True, correct_ok=True, wrong_killed=True, exact_wa=False, group="multi"):
+    tests = [{"status": "OK"} | ({"exact": "WA"} if exact_wa else {})]
+    sols = [_sol("wrong", killed=wrong_killed), _sol("slow", killed=True, tle=True),
+            _sol("correct", killed=not correct_ok) | {"tests": tests}]
+    rec = {"arm": arm, "id": "x", "group": group, "outcome": "ok", "output_kind": kind, "passes_checks": passes,
+           "checks": {"checker_accepts_reference": passes, "checker_rejects_corrupted": passes}}
+    return rec | ({"solutions": sols} if passes and arm != "C" else {})
+
+
+def test_summarize_kinds_verdicts():
+    records = [_r9("A")] * 9 + [_r9("A", correct_ok=False)]
+    records += [_r9("B", "any_valid", exact_wa=True)] * 5 + [_r9("B", "any_valid", wrong_killed=False)]
+    records += [_r9("B", "any_valid", passes=False) | {"revision": {"passes_checks": True}}]
+    records += [_r9("B")] * 3 + [_r9("B", "float", group="float")] * 3
+    records += [_r9("C")] * 9 + [{"arm": "C", "id": "y", "group": "standard", "outcome": "UPSTREAM_TIMEOUT"}]
+    res = research_live.summarize_kinds(records)
+    assert res["A_exact_only"]["correct_accepted"]["count"] == 9
+    b = res["B_checker"]
+    assert b["any_valid"] == 7 and b["all_four"]["count"] == 5 and b["exact_would_reject_correct"] == 5
+    assert b["revised_after_failed_checks"] == "1/1" and b["kinds_float_group"] == {"float": 3}
+    assert res["verdict"] == {"A": "PASS", "B": "PASS", "C": "PASS"}  # 5/7 = 71%
+    few = research_live.summarize_kinds([_r9("B", "any_valid")] * 4)
+    assert few["verdict"]["B"].startswith("INCONCLUSIVE")

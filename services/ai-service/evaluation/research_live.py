@@ -11,6 +11,8 @@ Usage (from services/ai-service, live provider settings in the environment):
     uv run python -m evaluation.research_live revise
     uv run python -m evaluation.research_live extreme
     uv run python -m evaluation.research_live natural
+    uv run python -m evaluation.research_live kinds
+R9 (output kinds and the checker): docs/long/research/04-protocol-r9.md.
 """
 
 import argparse
@@ -37,6 +39,8 @@ HERE = Path(__file__).resolve().parent
 SOURCE = HERE / "results" / "2026-12-12-google_gemini-3.8-flash-2" / "generate.jsonl"
 REQUESTS = HERE / "generate" / "requests.json"
 HARD_REQUESTS = HERE / "generate" / "requests-hard.json"
+R9_REQUESTS = HERE / "generate" / "requests-r9.json"
+ALL_KINDS = list(outputs.KINDS)
 MAX_REVISIONS = 2
 FAULTS = ("sample_output", "tier_time_limit", "reference_compile")
 CONCURRENCY = 3
@@ -97,7 +101,10 @@ def run_programs(problem: dict, request: dict, solutions: list[dict]) -> list[di
                 run = runner.run([binary], t["input"], limit)
                 status = run.status if run.status != "OK" else _verdict(grader.check(t["input"], run.stdout,
                                                                                      t["expected"]))
-                outcomes.append({"tier": t["tier"], "seed": t["seed"], "status": status, "time_ms": run.time_ms})
+                outcome = {"tier": t["tier"], "seed": t["seed"], "status": status, "time_ms": run.time_ms}
+                if grader.kind != "exact" and run.status == "OK":  # what token comparison would have said
+                    outcome["exact"] = "OK" if programs.same_tokens(run.stdout, t["expected"]) else "WA"
+                outcomes.append(outcome)
             res["tests"] = outcomes
             res["killed"] = any(o["status"] != "OK" for o in outcomes)
             res["tle_largest_tier"] = any(o["status"] == "TLE" for o in outcomes if o["tier"] == tiers[-1]["tier"])
@@ -362,6 +369,129 @@ def summarize_natural(records: list[dict]) -> dict:
     return res
 
 
+# ---------- R9: output kinds and the checker ----------
+
+def r9_plan() -> list[tuple[str, str, str, dict]]:
+    """(arm, id, group, request). A: exact only (default); B: all kinds allowed; C: standard requests."""
+    items = json.loads(R9_REQUESTS.read_text(encoding="utf-8"))
+    plan = [("A", r["id"], r["group"], r["request"]) for r in items if r["group"] == "multi"]
+    plan += [("B", r["id"], r["group"], r["request"] | {"output_kinds": ALL_KINDS}) for r in items]
+    plan += [("C", pid, "standard", req) for pid, req in _requests(REQUESTS)]
+    return plan
+
+
+async def kinds(llm, settings: Settings, out: Path) -> dict:
+    policy = RetryPolicy(max_retries=settings.max_retries, base_backoff_ms=settings.base_backoff_ms)
+    generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms, language=settings.problem_language)
+    adversary = AdversarialSolver(llm, policy, settings.generate_deadline_ms)
+    sem = asyncio.Semaphore(CONCURRENCY)
+    records: list[dict] = []
+
+    async def one(arm: str, pid: str, group: str, request: dict) -> None:
+        async with sem:
+            rec: dict[str, Any] = {"arm": arm, "id": pid, "group": group}
+            try:
+                problem = await generator.run(request)
+                result = await asyncio.to_thread(checks.check_problem, problem, request, sandbox.DockerRunner)
+                rec |= {"outcome": "ok", "output_kind": outputs.kind_of(problem),
+                        "checks": {c: result[c] for c in checks.applicable(result)},
+                        "notes": result.get("notes", {}), "passes_checks": _passes(result), "problem": problem}
+                if arm != "C" and rec["passes_checks"]:
+                    answer = await adversary.run(problem, request["time_limit_ms"])
+                    rec["solutions"] = await asyncio.to_thread(run_programs, problem, request, answer["solutions"])
+                    rec["code"] = answer["solutions"]
+                elif arm == "B" and rec["output_kind"] == "any_valid" and failing(result):
+                    rec["revision"] = await _revise_once(generator, request, problem, result)
+            except Exception as exc:  # recorded per request
+                rec |= {"outcome": _error(exc)["code"], "error": _error(exc), "passes_checks": False}
+            records.append(rec)
+            _append(out / "kinds.jsonl", rec)
+            print(f"kinds {arm} {pid:30} {rec['outcome']} kind={rec.get('output_kind')} "
+                  f"checks={rec.get('passes_checks')}", flush=True)
+
+    await asyncio.gather(*(one(*item) for item in r9_plan()))
+    return summarize_kinds(records)
+
+
+async def _revise_once(generator: ProblemGenerator, request: dict, problem: dict, result: dict) -> dict:
+    """Secondary R9 measure: one revision for an any_valid problem that failed its checks."""
+    try:
+        revised = await generator.revise(request, problem, failing(result))
+    except Exception as exc:  # recorded, not raised
+        return {"error": _error(exc)}
+    after = await asyncio.to_thread(checks.check_problem, revised, request, sandbox.DockerRunner)
+    return {"output_kind": outputs.kind_of(revised), "passes_checks": _passes(after),
+            "failed": [f["check"] for f in failing(after)]}
+
+
+def _correct_accepted(rec: dict) -> bool:
+    return any(s["kind"] == "correct" and s.get("compiles") and s.get("passes_samples") and not s.get("killed")
+               for s in rec.get("solutions", []))
+
+
+def _wrong_rejected(rec: dict) -> bool:
+    """Every wrong program that compiles and passes the samples fails some test (vacuous if none)."""
+    return all(s.get("killed") for s in rec.get("solutions", [])
+               if s["kind"] == "wrong" and s.get("compiles") and s.get("passes_samples"))
+
+
+def _exact_would_reject_correct(rec: dict) -> bool:
+    return any(s["kind"] == "correct" and not s.get("killed") and
+               any(t.get("exact") == "WA" for t in s.get("tests", [])) for s in rec.get("solutions", []))
+
+
+def summarize_kinds(records: list[dict]) -> dict:
+    arm = {a: [r for r in records if r["arm"] == a] for a in "ABC"}
+    a_runs = [r for r in arm["A"] if r.get("solutions") is not None]
+    multi_b = [r for r in arm["B"] if r["group"] == "multi"]
+    any_valid = [r for r in arm["B"] if r.get("output_kind") == "any_valid"]
+    all_four = [r for r in any_valid if r.get("passes_checks") and r.get("solutions") is not None
+                and _correct_accepted(r) and _wrong_rejected(r)]
+    floats = [r for r in arm["B"] if r.get("output_kind") == "float"]
+    revised = [r for r in any_valid if "revision" in r]
+    res: dict[str, Any] = {
+        "A_exact_only": {
+            "passes_checks": scoring.rate(sum(bool(r.get("passes_checks")) for r in arm["A"]), len(arm["A"])),
+            "correct_accepted": scoring.rate(sum(_correct_accepted(r) for r in a_runs), len(a_runs)),
+            "outcomes": _count(r["outcome"] for r in arm["A"]),
+        },
+        "B_checker": {
+            "kinds_multi": _count(r.get("output_kind") or r["outcome"] for r in multi_b),
+            "kinds_float_group": _count(r.get("output_kind") or r["outcome"]
+                                        for r in arm["B"] if r["group"] == "float"),
+            "any_valid": len(any_valid),
+            "checker_accepts_reference": sum(bool(r.get("checks", {}).get("checker_accepts_reference"))
+                                             for r in any_valid),
+            "checker_rejects_corrupted": sum(bool(r.get("checks", {}).get("checker_rejects_corrupted"))
+                                             for r in any_valid),
+            "all_four": scoring.rate(len(all_four), len(any_valid)),
+            "exact_would_reject_correct": sum(_exact_would_reject_correct(r) for r in any_valid),
+            "float_passes_and_correct_accepted": f"{sum(_correct_accepted(r) for r in floats)}/{len(floats)}",
+            "revised_after_failed_checks": f"{sum(r['revision'].get('passes_checks') is True for r in revised)}"
+                                           f"/{len(revised)}",
+        },
+        "C_regression": {
+            "passes_checks": scoring.rate(sum(bool(r.get("passes_checks")) for r in arm["C"]), len(arm["C"])),
+            "kinds": _count(r.get("output_kind") or r["outcome"] for r in arm["C"]),
+        },
+    }
+    a, b, c = res["A_exact_only"], res["B_checker"], res["C_regression"]
+    res["verdict"] = {
+        "A": "PASS" if a["passes_checks"]["count"] >= 8 and (a["correct_accepted"]["pct"] or 0) >= 80 else "FAIL",
+        "B": ("INCONCLUSIVE (fewer than 5 any_valid)" if b["any_valid"] < 5
+              else "PASS" if (b["all_four"]["pct"] or 0) >= 70 else "FAIL"),
+        "C": "PASS" if c["passes_checks"]["count"] >= 9 else "FAIL",
+    }
+    return res
+
+
+def _count(values) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for v in values:
+        counts[str(v)] = counts.get(str(v), 0) + 1
+    return dict(sorted(counts.items()))
+
+
 # ---------- shared ----------
 
 def _append(path: Path, rec: dict) -> None:
@@ -385,7 +515,7 @@ async def main_async(task: str, out_base: Path, requests: Path | None = None, na
     if requests is not None:
         conditions["requests"] = requests.name
     try:
-        tasks = {"adversarial": adversarial, "revise": revise, "extreme": extreme, "natural": natural}
+        tasks = {"adversarial": adversarial, "revise": revise, "extreme": extreme, "natural": natural, "kinds": kinds}
         extra = {"requests": requests} if requests is not None else {}
         summary = await tasks[task](llm, settings, out, **extra)
     finally:
@@ -400,8 +530,8 @@ async def main_async(task: str, out_base: Path, requests: Path | None = None, na
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Live research experiments R2, R3, R7, R8")
-    parser.add_argument("task", choices=("adversarial", "revise", "extreme", "natural"))
+    parser = argparse.ArgumentParser(description="Live research experiments R2, R3, R7, R8, R9")
+    parser.add_argument("task", choices=("adversarial", "revise", "extreme", "natural", "kinds"))
     parser.add_argument("--out", default=str(HERE / "results"))
     parser.add_argument("--requests", type=Path, help="natural only: request file (default requests-hard.json)")
     parser.add_argument("--name", help="results folder suffix (default: the task)")
