@@ -16,6 +16,9 @@ from evaluation import programs
 
 IMAGE = "algobloom-eval-sandbox"
 STARTUP_ALLOWANCE_S = 20  # container start/stop on top of the program's own limit
+# Stack up to the container's memory, as the Judge's DMOJ allows (a recursion 10^6 deep runs there in
+# 82 MB with -ml 256 MB); Docker's default 8 MB made deep DFS crash here but not on the Judge.
+STACK_BYTES = 1 << 30
 _STDERR_TAIL = 64 * 1024
 
 
@@ -48,7 +51,8 @@ def _base_args(name: str, workdir: Path, writable: bool, fsize: int | None = Non
     limits = ["--ulimit", f"fsize={fsize}"] if fsize else []
     return ["docker", "run", "-i", "--rm", "--name", name, "--network", "none", "--read-only",
             "--tmpfs", "/tmp:rw,exec,size=256m", "--cpus", "1", "--memory", "1g", "--memory-swap", "1g",
-            "--pids-limit", "64", "--ulimit", "nofile=256", *limits, "--cap-drop", "ALL",
+            "--pids-limit", "64", "--ulimit", "nofile=256", "--ulimit", f"stack={STACK_BYTES}:{STACK_BYTES}",
+            *limits, "--cap-drop", "ALL",
             "--security-opt", "no-new-privileges", "--log-driver", "none", "--user", "10002:10002",
             "-e", "TMPDIR=/tmp", "-v", f"{workdir}:/w:{'rw' if writable else 'ro'}", "-w", "/w", IMAGE]
 
