@@ -58,8 +58,8 @@ Ngưỡng chốt trước khi chạy (`docs/long/research/00-protocol.md`, `02-p
 | Trước/sau quy tắc test cực trị: lời giải sai bị test bắt 6/9 → 8/9; đề qua đủ kiểm tra 9/10 | Trước: 3 lời giải sai lọt test đều tràn `int` 32-bit. Sau: không còn tràn số |
 | Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; lỗi tự nhiên 5/5 sửa xong (đề 2200–3200) | `revision` (#16). 3 đề sửa xong đã kiểm lại bằng lời giải vét cạn, không gọi model |
 | Coverage kho đề theo tag × độ khó, không gọi model | `coverage-report` (#17) |
-| Đề nhiều đáp án: checker do AI viết qua kiểm chứng 4/4; so token chấm sai lời giải đúng ở 2/4 đề | R9 chưa đạt ngưỡng: chưa bật, đã bàn giao cách nạp checker vào DMOJ (`docs/long/research/05-ban-giao-checker.md`) |
-| Chi phí mọi thí nghiệm 14–15/12: 7,45 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
+| Đề nhiều đáp án (14 đề): checker do AI viết từ chối output hỏng 14/14, chưa từ chối lời giải đúng nào; so token chấm sai lời giải đúng ở 5/14 đề | R9, R9b chưa đạt ngưỡng (trượt vì test yếu, chương trình crash): chưa bật; đã bàn giao cách nạp checker vào DMOJ (`docs/long/research/05-ban-giao-checker.md`) |
+| Chi phí mọi thí nghiệm 14–15/12: 9,86 USD | Đề do model sinh trong bộ đánh giá, không dùng code học sinh |
 
 Câu nói khi bảo vệ: "Mỗi hướng có ngưỡng chốt trước. Hướng không đạt thì bỏ; hướng đạt mới thành feature."
 
