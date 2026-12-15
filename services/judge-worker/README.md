@@ -4,7 +4,7 @@ Owner: **Nam** (`@thep1ckaxe91`) — Judge Infra & Redis Broker
 
 ## Responsibilities
 - Pull-based competing consumer reading jobs from Redis Streams (`XREADGROUP` / `XACK`) — **NO HTTP load balancer**.
-- Executes untrusted code and test generators inside `dmoj/judge-small` (`dmoj-cli` + `cptbox`).
+- Executes untrusted code and test generators inside a headless `DMOJ/judge-server@1245dc4` runtime on `debian:trixie-slim` (`dmoj-cli` + `cptbox`).
 - **Zero Database Credentials:** Never connects to PostgreSQL, contains no PostgreSQL drivers (`go.mod` only imports `go-redis/v9` and `yaml.v3`), and runs on isolated `broker_net` (`internal: true`). Communicates exclusively via Redis Streams defined in `contracts/redis-schemas.json`.
 
 ## Operating Modes & Volume Permissions
@@ -16,8 +16,8 @@ Owner: **Nam** (`@thep1ckaxe91`) — Judge Infra & Redis Broker
 ## Package Structure
 - `cmd/worker/main.go`: Graceful-shutdown (`SIGINT`/`SIGTERM`) worker entrypoint switching cleanly between `verify` and `judge` modes.
 - `internal/contracts/`: Wire-exact JSON structs & validators matching `contracts/redis-schemas.json` (including path-traversal protection on `problem_id`).
-- `internal/broker/`: Generic Redis Streams worker loop (`XGROUP CREATE MKSTREAM`, startup PEL drain `0-0`, `XREADGROUP`, poison-entry protection, `XADD` result strictly before `XACK`).
-- `internal/runner/`: Deterministic `dmoj-cli --no-ansi` output parser (`AC`, `WA`, `TLE`, `MLE`, `RE`/`RTE`, `CE` with `compiler_output`, `IE`), DMOJ `init.yml` builder, and `cptbox` execution wrapper.
+- `internal/broker/`: Generic Redis Streams worker loop (`XGROUP CREATE MKSTREAM`, startup PEL drain `0-0`, `XREADGROUP`, Redis `job_id` dedup via `algobloom:worker:done:*` / `algobloom:worker:inflight:*`, poison-entry protection, `XADD` result strictly before `XACK`).
+- `internal/runner/`: Deterministic `dmoj-cli --no-ansi` output parser (`AC`, `WA`, `TLE`, `MLE`, `RE`/`RTE`, `CE` with `compiler_output`, `IE`) with `ExpectedCasesPerBatch` completeness validation, DMOJ `init.yml` builder, and `cptbox` execution wrapper.
 - `internal/verify/`: Issue `#9` handler — executes `generator.py <max_n> <seed>` across all tiers, compiles & runs `reference.cpp` to create `.out` files, atomically stages `init.yml` + `data.zip`, and self-verifies `reference.cpp` inside `cptbox` (`AC` on all tiers required).
 - `internal/judge/`: Issue `#10` handler — validates `:ro` testdata presence, grades student code in `cptbox`, and emits tiered `subtask_timings[]`.
 
