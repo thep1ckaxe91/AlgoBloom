@@ -1,6 +1,8 @@
 package runner
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -157,5 +159,89 @@ Batch #1
 	res := ParseDMOJOutput(rawTruncated, default4Tiers())
 	if res.Status != "IE" || res.Score != 0 {
 		t.Fatalf("expected truncated run to fail closed to IE/0, got %s/%d", res.Status, res.Score)
+	}
+}
+
+func TestReadExpectedBatchCaseCounts(t *testing.T) {
+	dir := t.TempDir()
+	raw, err := BuildInitYAML(default4Tiers(), 3)
+	if err != nil {
+		t.Fatalf("BuildInitYAML: %v", err)
+	}
+	initPath := filepath.Join(dir, "init.yml")
+	if err := os.WriteFile(initPath, raw, 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	counts, err := ReadExpectedBatchCaseCounts(initPath)
+	if err != nil {
+		t.Fatalf("ReadExpectedBatchCaseCounts: %v", err)
+	}
+	if len(counts) != 4 {
+		t.Fatalf("expected 4 batch counts, got %v", counts)
+	}
+	for i, c := range counts {
+		if c != 3 {
+			t.Fatalf("expected batch #%d count 3, got %d", i+1, c)
+		}
+	}
+
+	minimalPath := filepath.Join(dir, "minimal.yml")
+	if err := os.WriteFile(minimalPath, []byte("archive: data.zip\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	minCounts, err := ReadExpectedBatchCaseCounts(minimalPath)
+	if err != nil || minCounts != nil {
+		t.Fatalf("expected nil, nil for archive-only init.yml, got (%v, %v)", minCounts, err)
+	}
+
+	if _, err := ReadExpectedBatchCaseCounts(filepath.Join(dir, "missing.yml")); err == nil {
+		t.Fatal("expected error for missing init.yml")
+	}
+}
+
+func TestParseDMOJOutputWithExpected_TruncatedACBatchFailsClosedToIE(t *testing.T) {
+	rawTruncatedBatch4 := `
+Start grading prob-1/7 in CPP20...
+Batch #1
+  Test case  1 AC [0.002s (0.003s wall) | 3200kb]
+  Test case  2 AC [0.002s (0.003s wall) | 3200kb]
+Batch #2
+  Test case  3 AC [0.004s (0.005s wall) | 3300kb]
+  Test case  4 AC [0.004s (0.005s wall) | 3300kb]
+Batch #3
+  Test case  5 AC [0.012s (0.014s wall) | 3600kb]
+  Test case  6 AC [0.012s (0.014s wall) | 3600kb]
+Batch #4
+  Test case  7 AC [0.045s (0.048s wall) | 4100kb]
+Done grading prob-1/7.
+`
+	res := ParseDMOJOutputWithExpected(rawTruncatedBatch4, default4Tiers(), []int{2, 2, 2, 3})
+	if res.Status != "IE" || res.Score != 0 {
+		t.Fatalf("expected IE/0 when Batch #4 only parsed 1 of 3 AC cases, got %s/%d", res.Status, res.Score)
+	}
+	if !strings.Contains(res.CompilerOutput, "batch #4 parsed 1 of 3 test cases") {
+		t.Fatalf("unexpected diagnostic: %q", res.CompilerOutput)
+	}
+}
+
+func TestParseDMOJOutputWithExpected_ShortCircuitedTLEAllowed(t *testing.T) {
+	rawShortCircuit := `
+Start grading prob-1/8 in CPP20...
+Batch #1
+  Test case  1 AC [0.002s (0.003s wall) | 3200kb]
+  Test case  2 AC [0.002s (0.003s wall) | 3200kb]
+Batch #2
+  Test case  3 AC [0.004s (0.005s wall) | 3300kb]
+  Test case  4 AC [0.004s (0.005s wall) | 3300kb]
+Batch #3
+  Test case  5 TLE [2.001s (2.003s wall) | 4096kb]
+Batch #4
+  Test case  6 TLE [2.001s (2.003s wall) | 4096kb]
+Done grading prob-1/8.
+`
+	res := ParseDMOJOutputWithExpected(rawShortCircuit, default4Tiers(), []int{2, 2, 3, 3})
+	if res.Status != "TLE" || res.Score != 40 {
+		t.Fatalf("expected TLE/40 for short-circuited failed batches, got %s/%d (%s)", res.Status, res.Score, res.CompilerOutput)
 	}
 }

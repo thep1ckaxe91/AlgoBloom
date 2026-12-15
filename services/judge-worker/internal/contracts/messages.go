@@ -39,6 +39,9 @@ type VerifyJobMessage struct {
 	EnqueuedAt           string               `json:"enqueued_at"`
 }
 
+// GetJobID returns the Redis Streams / Outbox correlation identifier for verify jobs.
+func (m VerifyJobMessage) GetJobID() string { return m.JobID }
+
 // SubtaskBenchmarkPayload matches verify_results.subtask_benchmarks[].
 type SubtaskBenchmarkPayload struct {
 	Tier      int    `json:"tier"`
@@ -74,6 +77,9 @@ type JudgeJobMessage struct {
 	SubtaskTiers  []SubtaskTierPayload `json:"subtask_tiers"`
 	EnqueuedAt    string               `json:"enqueued_at"`
 }
+
+// GetJobID returns the Redis Streams / Outbox correlation identifier for judge jobs.
+func (m JudgeJobMessage) GetJobID() string { return m.JobID }
 
 // SubtaskTimingPayload matches judge_results.subtask_timings[].
 type SubtaskTimingPayload struct {

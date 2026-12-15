@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
 	"path/filepath"
 	"time"
 
@@ -60,19 +59,21 @@ func (h *Handler) Handle(ctx context.Context, job contracts.JudgeJobMessage) con
 		return ieResult("judge grader is not configured")
 	}
 
-	// Verify read-only problem testdata exists on disk before launching dmoj-cli.
+	// Verify read-only problem testdata exists and read expected per-batch case counts before launching dmoj-cli.
 	initPath := filepath.Join(h.ProblemsDir, job.ProblemID, "init.yml")
-	if _, err := os.Stat(initPath); err != nil {
-		return ieResult(fmt.Sprintf("problem testdata missing at %s: %v", initPath, err))
+	expectedCounts, err := runner.ReadExpectedBatchCaseCounts(initPath)
+	if err != nil {
+		return ieResult(fmt.Sprintf("problem testdata invalid at %s: %v", initPath, err))
 	}
 
 	parsed, err := h.Grader.Grade(ctx, runner.GradeRequest{
-		ProblemID:     job.ProblemID,
-		Language:      job.Language,
-		SourceCode:    job.SourceCode,
-		TimeLimitMS:   job.TimeLimitMS,
-		MemoryLimitMB: job.MemoryLimitMB,
-		SubtaskTiers:  job.SubtaskTiers,
+		ProblemID:             job.ProblemID,
+		Language:              job.Language,
+		SourceCode:            job.SourceCode,
+		TimeLimitMS:           job.TimeLimitMS,
+		MemoryLimitMB:         job.MemoryLimitMB,
+		SubtaskTiers:          job.SubtaskTiers,
+		ExpectedCasesPerBatch: expectedCounts,
 	})
 	if err != nil {
 		return ieResult(fmt.Sprintf("sandbox execution error: %v", err))
