@@ -1,4 +1,4 @@
-# Kết quả bổ sung: R7, R8, R8b, R9 và R9b (14–15/12/2026)
+# Kết quả bổ sung: R7, R8, R8b, R9, R9b và R9c (14–15/12/2026)
 
 Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước khi chạy (commit "docs(long): pre-register R7 …", trước mọi commit kết quả). Hai lần chạy ghi commit `34b4760` (R7) và `a2a4055` (R8) của nhánh trước khi rebase; code giống hệt các commit cùng tên trên nhánh này. Chi phí: R7 0,63 USD (trần 1,5), R8 1,14 USD (trần 2).
 
@@ -9,6 +9,7 @@ Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước kh
 | R8b Lỗi tự nhiên, 20 đề rất khó | **Đạt** (3/3 sửa xong) | `revision` có thêm bằng chứng trên lỗi tự nhiên |
 | R9 Đề nhiều đáp án, checker | **Không đạt** (A, C không đạt; B không kết luận) | Quy tắc chỉ gửi khi request cho phép; `any_valid`, `float` chưa dùng |
 | R9b Đề `any_valid` (19 yêu cầu mới) | **Không đạt** (đủ 4 điều kiện 4/10) | Giữ "chưa dùng"; không trượt điều kiện nào vì checker |
+| R9c Sau khi sửa stack và schema (19 yêu cầu mới) | **Không đạt** (4/10) | Giữ "chưa dùng"; sandbox có stack như Judge, schema theo loại |
 
 ## R7. Test cực trị
 
@@ -136,8 +137,49 @@ Riêng phần checker:
 2. Kiểm stack của sandbox so với Judge (đệ quy sâu ở tier 4).
 3. Tách điều kiện 4 khỏi độ mạnh của test: chấm thêm lời giải sai trên test do `adversarial-solutions` chỉ ra.
 
+## R9c. Sửa stack và schema, đo lại
+
+Protocol: mục R9c trong [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9c/`. Chi 2,32 USD.
+
+**Trước khi chạy: chạy lại offline trên 14 đề cũ** (`recheck.jsonl` trong thư mục R9 và R9b; chỉ là khám phá vì cùng mẫu):
+- Sandbox có stack 8 MB, còn Judge cho stack tới giới hạn bộ nhớ: đệ quy sâu 10^6 tầng crash trong sandbox nhưng AC trên Judge. Đã sửa.
+- Sau khi sửa: lời giải đúng được chấp nhận 13/13; reference đề tô màu qua ngay lần đầu.
+- 5 lời giải sai còn lọt đều do test không chạm tới lỗi. Đề `dp-restore-1600` đã kiểm tay 32 test: output đều hợp lệ.
+
+**Kết quả R9c:**
+- Khai loại: 10 `any_valid`, 10 `exact` (6/6 đề `exact` thuộc nhóm `multi` qua 7 kiểm tra), 2 `float`; 1 yêu cầu hết thời gian chờ.
+- Đầu ra hỏng schema: 0. Schema theo loại có tác dụng.
+- Lần đầu có đề `float`: 2/2 qua đủ kiểm tra, lời giải đúng được chấp nhận.
+- Checker:
+  - chấp nhận reference 10/10;
+  - từ chối output hỏng 10/10;
+  - ở 3/10 đề, so token sẽ chấm sai lời giải đúng.
+- **Kết quả chính: 4/10 đề `any_valid` đạt (điều kiện 4 bản tách; bản gốc 3/10). Không đạt.**
+
+| Đề | Trượt vì | Kiểm tay |
+|---|---|---|
+| `permutation-1600` | checker từ chối lời giải "đúng" | Lời giải "đúng" sai: sample N=6, A=1, B=3, nó in `6 1 2 3 4 5` (B=2). Checker đúng |
+| `constructive-graphs-2100` | checker từ chối lời giải "đúng" | Lời giải "đúng" sai: cây 4 đỉnh cần 2 cặp, nó in 1 đường. Checker đúng |
+| `matching-2000` | lời giải đúng `TLE` | Lỗi chương trình |
+| `2sat-1900` | output mẫu lệch ở lần đầu, sửa xong sau 1 lần `revision` | Không chạy lời giải đối kháng sau khi sửa |
+| `constructive-bitmasks-1900`, `tree-construct-1600` | lời giải sai in output khác reference, checker chấp nhận | Chưa kiểm: có thể là đáp án hợp lệ (như `dp-restore-1600`), có thể checker quá dễ |
+
+## Kết luận về đề nhiều đáp án (R9, R9b, R9c)
+
+- **Theo protocol: không đạt, `any_valid` chưa dùng.** Hợp đồng 0.6.0 giữ các trường; mặc định không đổi gì.
+- **24 đề `any_valid` qua 3 lần đo:**
+  - checker từ chối output hỏng 24/24;
+  - chưa có lần nào checker sai **đã được xác nhận**: 2 lần "từ chối lời giải đúng" đều là lời giải đó sai;
+  - còn 2 ca chấp nhận output khác reference chưa kiểm.
+- **So token sẽ chấm sai lời giải đúng ở 8/24 đề.** Đây là lý do vấn đề cần được giải quyết.
+- **Vì sao không đạt ngưỡng:** 4 điều kiện dựa vào lời giải đối kháng và test ngẫu nhiên để làm trọng tài, mà chính chúng không đủ tin cậy:
+  - lời giải "đúng" độc lập sai hoặc chậm ở 3/10 đề R9c;
+  - test thường không chạm tới lỗi của lời giải sai.
+  Muốn đo được chất lượng checker cần một trọng tài tốt hơn, ví dụ lời giải vét cạn cho N nhỏ như đã làm tay ở R8b. Đó là một dự án riêng.
+- **Hướng dùng thực tế nếu nhóm muốn bật sớm:** Judge nạp checker (`05-ban-giao-checker.md`), còn đề `any_valid` bắt buộc qua giáo viên duyệt trước khi publish. Bộ đánh giá hiện có (9 kiểm tra và lời giải đối kháng) dùng làm cảnh báo cho giáo viên, không dùng làm cổng tự động.
+
 ## Tổng chi phí
 
 - 14/12: R2 0,23 + R3 0,53 + R7 0,63 + R8 1,14 = 2,53 USD.
-- 15/12: R8b 2,31 USD (trần 3), R9 2,61 USD (trần 2,5), R9b 2,41 USD (trần 3).
-- Tổng: **9,86 USD**.
+- 15/12: R8b 2,31 USD (trần 3), R9 2,61 USD (trần 2,5), R9b 2,41 USD (trần 3), R9c 2,32 USD (trần 3).
+- Tổng: **12,18 USD**.

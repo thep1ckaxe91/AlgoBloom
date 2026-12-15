@@ -65,5 +65,6 @@ R9 (15/12) chưa đạt: `any_valid` mới có 4 đề, chưa đủ kết luận
   - checker chấp nhận reference và từ chối output hỏng 4/4;
   - ở 2/4 đề, so token sẽ chấm `WA` một lời giải đúng.
 - R9b (19 yêu cầu mới) cũng không đạt: 4/10 đề `any_valid` đủ 4 điều kiện. Không đề nào trượt vì checker. Gộp 14 đề: checker từ chối output hỏng 14/14, chưa từ chối lời giải đúng nào, còn so token sẽ chấm sai lời giải đúng ở 5/14 đề. Đề trượt là do test yếu và chương trình crash ở tier 4.
-- Chưa nên bật `any_valid` trên Gateway cho tới khi có lần đo đạt ngưỡng.
+- R9c (sau khi sửa stack của sandbox và schema theo loại) vẫn không đạt: 4/10. Qua 24 đề `any_valid`, checker từ chối output hỏng 24/24 và chưa có lỗi nào đã xác nhận, còn so token sẽ chấm sai lời giải đúng ở 8/24 đề. Chỗ yếu là trọng tài của phép đo (lời giải đối kháng, test ngẫu nhiên), không phải checker.
+- Chưa nên bật `any_valid` tự động. Nếu bật sớm: đề `any_valid` phải qua giáo viên duyệt trước khi publish.
 - Phần Judge ở trên vẫn dùng được, vì nó chỉ đọc trường `output_kind` khi có.
