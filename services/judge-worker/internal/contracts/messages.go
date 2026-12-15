@@ -31,6 +31,8 @@ type SubtaskTierPayload struct {
 type VerifyJobMessage struct {
 	JobID                string               `json:"job_id"`
 	ProblemID            string               `json:"problem_id"`
+	Attempt              int                  `json:"attempt,omitempty"`
+	Oracle               *OraclePayload       `json:"oracle,omitempty"`
 	GeneratorCode        string               `json:"generator_code"`
 	ReferenceSolutionCPP string               `json:"reference_solution_cpp"`
 	TimeLimitMS          int                  `json:"time_limit_ms"`
@@ -62,6 +64,9 @@ type VerifyResultMessage struct {
 	ErrorCode         *string                   `json:"error_code"`
 	ErrorMessage      *string                   `json:"error_message"`
 	CompletedAt       string                    `json:"completed_at"`
+	Attempt           int                       `json:"attempt,omitempty"`
+	OracleStatus      string                    `json:"oracle_status,omitempty"`
+	OracleFlags       []OracleFlag              `json:"oracle_flags,omitempty"`
 }
 
 // JudgeJobMessage matches contracts/redis-schemas.json judge_jobs payload.
