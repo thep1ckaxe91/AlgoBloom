@@ -145,6 +145,7 @@ type Orchestrator struct {
 	now              func() time.Time
 	oracle           oracleConfig
 	revision         revisionConfig
+	review           reviewConfig
 }
 
 // NewOrchestrator creates an Orchestrator backed by ReadStore.

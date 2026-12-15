@@ -76,4 +76,5 @@ func (h *APIHandler) RegisterRoutes(mux *http.ServeMux) {
 		})
 	}
 	mux.Handle("POST /api/v1/problems/generate", requireAuth(requireTeacher(genHandler)))
+	h.registerReviewRoutes(mux, requireAuth, requireTeacher)
 }

@@ -87,10 +87,10 @@ type verifyState struct {
 }
 
 func (o *Orchestrator) verifyStateEnabled() bool {
-	return o.oracle.enabled || o.revision.maxAttempts > 0
+	return o.oracle.enabled || o.revision.maxAttempts > 0 || o.review.enabled
 }
 
-// loadVerifyState reads jobs.payload; nil when neither the oracle nor revision is on.
+// loadVerifyState reads jobs.payload; nil when no oracle, revision or review feature is on.
 func (o *Orchestrator) loadVerifyState(ctx context.Context, jobID string) (*verifyState, error) {
 	if !o.verifyStateEnabled() {
 		return nil, nil
@@ -418,7 +418,7 @@ func (o *Orchestrator) saveRevisions(jobID string, st *verifyState) {
 	}
 }
 
-// applyVerifyResult writes the final verify outcome and records the review tier in the job result.
+// applyVerifyResult writes the final verify outcome. With review on, yellow problems wait for a teacher.
 func (o *Orchestrator) applyVerifyResult(ctx context.Context, msg gwredis.VerifyResultMessage, st *verifyState) error {
 	completedAt := parseCompletedAt(msg.CompletedAt, o.now())
 	resultMap := map[string]any{
@@ -448,10 +448,11 @@ func (o *Orchestrator) applyVerifyResult(ctx context.Context, msg gwredis.Verify
 		ErrorCode:    msg.ErrorCode,
 		ErrorMessage: msg.ErrorMessage,
 		CompletedAt:  completedAt,
+		NeedsReview:  o.review.enabled && tier == tierYellow,
 	})
 }
 
-// handleVerifyWithState is HandleVerifyResult when the oracle or revision is on.
+// handleVerifyWithState is HandleVerifyResult when oracle, revision or review is on.
 func (o *Orchestrator) handleVerifyWithState(ctx context.Context, msg gwredis.VerifyResultMessage) error {
 	st, err := o.loadVerifyState(ctx, msg.JobID)
 	if err != nil {

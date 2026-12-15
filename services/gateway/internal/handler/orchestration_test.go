@@ -261,6 +261,9 @@ func (m *memoryOrchStore) ApplyVerifyResult(_ context.Context, params repo.Apply
 	if params.Verified {
 		status = "PUBLISHED"
 		jobStatus = "COMPLETED"
+		if params.NeedsReview {
+			status = "PENDING_REVIEW"
+		}
 	}
 	p.Status = status
 	p.Version++
