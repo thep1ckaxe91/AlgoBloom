@@ -40,6 +40,7 @@ SOURCE = HERE / "results" / "2026-12-12-google_gemini-3.8-flash-2" / "generate.j
 REQUESTS = HERE / "generate" / "requests.json"
 HARD_REQUESTS = HERE / "generate" / "requests-hard.json"
 R9_REQUESTS = HERE / "generate" / "requests-r9.json"
+R9B_REQUESTS = HERE / "generate" / "requests-r9b.json"
 ALL_KINDS = list(outputs.KINDS)
 MAX_REVISIONS = 2
 FAULTS = ("sample_output", "tier_time_limit", "reference_compile")
@@ -371,8 +372,14 @@ def summarize_natural(records: list[dict]) -> dict:
 
 # ---------- R9: output kinds and the checker ----------
 
-def r9_plan() -> list[tuple[str, str, str, dict]]:
-    """(arm, id, group, request). A: exact only (default); B: all kinds allowed; C: standard requests."""
+def r9_plan(requests: Path | None = None) -> list[tuple[str, str, str, dict]]:
+    """(arm, id, group, request). A: exact only (default); B: all kinds allowed; C: standard requests.
+
+    With a request file (R9b): arm B only, every request with all kinds allowed.
+    """
+    if requests is not None:
+        items = json.loads(requests.read_text(encoding="utf-8"))
+        return [("B", r["id"], r["group"], r["request"] | {"output_kinds": ALL_KINDS}) for r in items]
     items = json.loads(R9_REQUESTS.read_text(encoding="utf-8"))
     plan = [("A", r["id"], r["group"], r["request"]) for r in items if r["group"] == "multi"]
     plan += [("B", r["id"], r["group"], r["request"] | {"output_kinds": ALL_KINDS}) for r in items]
@@ -380,7 +387,7 @@ def r9_plan() -> list[tuple[str, str, str, dict]]:
     return plan
 
 
-async def kinds(llm, settings: Settings, out: Path) -> dict:
+async def kinds(llm, settings: Settings, out: Path, requests: Path | None = None) -> dict:
     policy = RetryPolicy(max_retries=settings.max_retries, base_backoff_ms=settings.base_backoff_ms)
     generator = ProblemGenerator(llm, policy, settings.generate_deadline_ms, language=settings.problem_language)
     adversary = AdversarialSolver(llm, policy, settings.generate_deadline_ms)
@@ -409,7 +416,7 @@ async def kinds(llm, settings: Settings, out: Path) -> dict:
             print(f"kinds {arm} {pid:30} {rec['outcome']} kind={rec.get('output_kind')} "
                   f"checks={rec.get('passes_checks')}", flush=True)
 
-    await asyncio.gather(*(one(*item) for item in r9_plan()))
+    await asyncio.gather(*(one(*item) for item in r9_plan(requests)))
     return summarize_kinds(records)
 
 
@@ -433,6 +440,17 @@ def _wrong_rejected(rec: dict) -> bool:
     """Every wrong program that compiles and passes the samples fails some test (vacuous if none)."""
     return all(s.get("killed") for s in rec.get("solutions", [])
                if s["kind"] == "wrong" and s.get("compiles") and s.get("passes_samples"))
+
+
+def _correct_failure(rec: dict) -> str | None:
+    """Why the correct program was not accepted: 'checker' (WA/CF on a test it ran), 'program' (it
+    did not compile, failed a sample, or crashed / timed out), or None when it was accepted."""
+    if not rec.get("solutions") or _correct_accepted(rec):
+        return None
+    sol = next((s for s in rec["solutions"] if s["kind"] == "correct"), None)
+    if sol and any(t["status"] in ("WA", "CF") for t in sol.get("tests", [])):
+        return "checker"
+    return "program"
 
 
 def _exact_would_reject_correct(rec: dict) -> bool:
@@ -466,6 +484,11 @@ def summarize_kinds(records: list[dict]) -> dict:
                                              for r in any_valid),
             "all_four": scoring.rate(len(all_four), len(any_valid)),
             "exact_would_reject_correct": sum(_exact_would_reject_correct(r) for r in any_valid),
+            "correct_not_accepted_because": _count(f for r in any_valid if (f := _correct_failure(r))),
+            "invalid_kind": sum(any(d.get("field") == "output_kind" for d in r.get("error", {}).get("details", []))
+                                for r in arm["B"]),
+            "exact_declared_passes_checks": f"{sum(bool(r.get('passes_checks')) for r in arm['B'] if r.get('output_kind') == 'exact')}"
+                                            f"/{sum(r.get('output_kind') == 'exact' for r in arm['B'])}",
             "float_passes_and_correct_accepted": f"{sum(_correct_accepted(r) for r in floats)}/{len(floats)}",
             "revised_after_failed_checks": f"{sum(r['revision'].get('passes_checks') is True for r in revised)}"
                                            f"/{len(revised)}",
@@ -476,12 +499,13 @@ def summarize_kinds(records: list[dict]) -> dict:
         },
     }
     a, b, c = res["A_exact_only"], res["B_checker"], res["C_regression"]
-    res["verdict"] = {
+    verdict = {
         "A": "PASS" if a["passes_checks"]["count"] >= 8 and (a["correct_accepted"]["pct"] or 0) >= 80 else "FAIL",
         "B": ("INCONCLUSIVE (fewer than 5 any_valid)" if b["any_valid"] < 5
               else "PASS" if (b["all_four"]["pct"] or 0) >= 70 else "FAIL"),
         "C": "PASS" if c["passes_checks"]["count"] >= 9 else "FAIL",
     }
+    res["verdict"] = {k: v for k, v in verdict.items() if arm[k]}  # only arms that ran
     return res
 
 
@@ -533,11 +557,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Live research experiments R2, R3, R7, R8, R9")
     parser.add_argument("task", choices=("adversarial", "revise", "extreme", "natural", "kinds"))
     parser.add_argument("--out", default=str(HERE / "results"))
-    parser.add_argument("--requests", type=Path, help="natural only: request file (default requests-hard.json)")
+    parser.add_argument("--requests", type=Path, help="natural: request file (default requests-hard.json); "
+                                                      "kinds: arm B only on this file (R9b)")
     parser.add_argument("--name", help="results folder suffix (default: the task)")
     args = parser.parse_args(argv)
-    if args.requests is not None and args.task != "natural":
-        parser.error("--requests applies to natural only")
+    if args.requests is not None and args.task not in ("natural", "kinds"):
+        parser.error("--requests applies to natural and kinds only")
     return asyncio.run(main_async(args.task, Path(args.out), args.requests, args.name))
 
 

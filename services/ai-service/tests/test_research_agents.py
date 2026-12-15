@@ -169,16 +169,28 @@ def test_summarize_natural_needs_three_failures():
     assert research_live.summarize_natural([bad_left, bad_left, bad_fixed])["verdict"] == "FAIL"
 
 
-def test_requests_option_is_for_natural_only():
+def test_requests_option_is_for_natural_and_kinds_only():
     with pytest.raises(SystemExit):
         research_live.main(["extreme", "--requests", "x.json"])
 
 
 def test_request_files_are_disjoint():
     gen = research_live.HERE / "generate"
-    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json", research_live.R9_REQUESTS]
+    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json", research_live.R9_REQUESTS,
+             research_live.R9B_REQUESTS]
     ids = [pid for f in files for pid, _ in research_live._requests(f)]
-    assert len(ids) == len(set(ids)) == 53
+    assert len(ids) == len(set(ids)) == 72
+
+
+def test_r9b_plan_is_arm_b_only_and_summary_skips_missing_arms():
+    plan = research_live.r9_plan(research_live.R9B_REQUESTS)
+    assert len(plan) == 19 and {a for a, *_ in plan} == {"B"}
+    records = [_r9("B", "any_valid")] * 5 + [_r9("B", "any_valid", correct_ok=False)]
+    records += [{"arm": "B", "id": "z", "group": "multi", "outcome": "INVALID_MODEL_OUTPUT",
+                 "error": {"details": [{"field": "output_kind", "reason": "x"}]}}]
+    res = research_live.summarize_kinds(records)
+    assert res["verdict"] == {"B": "PASS"} and res["B_checker"]["invalid_kind"] == 1
+    assert res["B_checker"]["correct_not_accepted_because"] == {"program": 1}
 
 
 def test_r9_plan_arms():

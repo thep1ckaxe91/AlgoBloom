@@ -51,3 +51,22 @@ Ngày chốt: 15/12/2026, trước khi chạy. Quy tắc chung như [`00-protoco
 | B không đạt / không kết luận | Giữ trường trong hợp đồng nhưng ghi "chưa dùng"; Gateway không gửi `any_valid` |
 
 Nếu chạm trần chi phí giữa chừng: kết luận trên các đề đã chạy xong, ghi số đề bị bỏ.
+
+## R9b (15/12/2026, chốt trước khi chạy)
+
+- Bối cảnh: R9 nhánh B chỉ có 4 đề `any_valid`, nên không kết luận được. Từ commit "send the output kind rules only when a request allows them", `output_kind` trong schema gửi model bị giới hạn đúng các loại được phép.
+- Mẫu mới: `evaluation/generate/requests-r9b.json`, 19 yêu cầu chưa dùng, tất cả gửi `output_kinds: ["exact","any_valid","float"]` (chỉ nhánh B):
+  - 15 `multi`, thuộc các dạng mà model đã khai `any_valid` ở R9 (2-SAT, xây dựng, dựng cây, truy vết DP, hoán vị) và vài dạng cùng họ (tô màu, đường Euler, matching);
+  - 4 `float`.
+- Trần chi phí 3 USD (Long duyệt 15/12). Bộ theo dõi dừng ở 2,85 USD để tổng không vượt 3.
+- Ngưỡng giống nhánh B của R9:
+  - dưới 5 đề `any_valid`: không kết luận;
+  - **đạt** khi ≥ 70% số đề `any_valid` qua đủ 9 kiểm tra và điều kiện 3, 4.
+- Chỉ báo cáo:
+  - số yêu cầu hỏng vì khai loại không được phép (kỳ vọng 0);
+  - lời giải đúng không được chấp nhận là do checker (`WA`/`CF`) hay do chính chương trình (compile, sample, `RE`/`TLE`);
+  - tỉ lệ qua 7 kiểm tra của đề khai `exact`;
+  - đề `float`.
+- Quyết định:
+  - R9b đạt: đề xuất Judge nạp checker và Gateway gửi `output_kinds` (chỉ khi request gửi `any_valid`) khi Judge sẵn sàng.
+  - Không đạt hoặc không kết luận: giữ "chưa dùng".
