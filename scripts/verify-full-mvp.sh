@@ -13,6 +13,9 @@ GATEWAY_URL="${GATEWAY_URL:-http://127.0.0.1:8000}"
 SWAGGER_URL="${SWAGGER_URL:-http://127.0.0.1:8080}"
 KEEP_UP="${KEEP_UP:-0}"
 BOOT_COMPOSE="${BOOT_COMPOSE:-1}"
+# Override .env MOCK_AI=false so Stage [5/7] runs against the deterministic "Trimming the Garden" fixture
+# unless the caller explicitly sets MOCK_AI=false in the environment.
+export MOCK_AI="${MOCK_AI:-true}"
 
 cleanup() {
   if [ "$BOOT_COMPOSE" = "1" ] && [ "$KEEP_UP" != "1" ]; then

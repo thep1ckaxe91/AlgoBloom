@@ -12,6 +12,8 @@ CASES_PER_TIER="${VERIFY_CASES_PER_TIER:-3}"
 
 docker compose --profile workers run --rm --no-deps --entrypoint /opt/dmoj-venv/bin/python3 -e PROBLEM_ID="$PROBLEM_ID" -e CASES_PER_TIER="$CASES_PER_TIER" judge-verify-worker - <<'PY'
 import os
+import re
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -59,33 +61,41 @@ with tempfile.TemporaryDirectory(prefix="algobloom-seed-") as tmp:
     subprocess.run(["g++", "-O2", "-std=c++20", str(ref_file), "-o", str(ref_bin)], check=True)
 
     target_dir.mkdir(parents=True, exist_ok=True)
-    batches = []
-    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for t in tiers:
-            batched = []
-            for k in range(1, cases_per_tier + 1):
-                seed = t["tier"] * 1000 + k
-                inp = subprocess.check_output(["python3", str(gen_file), str(t["max_n"]), str(seed)])
-                out = subprocess.check_output([str(ref_bin)], input=inp)
-                in_name = f"{t['tier']}.{k}.in"
-                out_name = f"{t['tier']}.{k}.out"
-                zf.writestr(in_name, inp)
-                zf.writestr(out_name, out)
-                batched.append({"in": in_name, "out": out_name})
-            batches.append({"batched": batched, "points": t["points"]})
+    try:
+        batches = []
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+            for t in tiers:
+                batched = []
+                for k in range(1, cases_per_tier + 1):
+                    seed = t["tier"] * 1000 + k
+                    inp = subprocess.check_output(["python3", str(gen_file), str(t["max_n"]), str(seed)])
+                    out = subprocess.check_output([str(ref_bin)], input=inp)
+                    in_name = f"{t['tier']}.{k}.in"
+                    out_name = f"{t['tier']}.{k}.out"
+                    zf.writestr(in_name, inp)
+                    zf.writestr(out_name, out)
+                    batched.append({"in": in_name, "out": out_name})
+                batches.append({"batched": batched, "points": t["points"]})
 
-    init_path.write_text(yaml.safe_dump({"archive": "data.zip", "test_cases": batches}, sort_keys=False), encoding="utf-8")
+        init_path.write_text(yaml.safe_dump({"archive": "data.zip", "test_cases": batches}, sort_keys=False), encoding="utf-8")
 
-    verify_cmd = f"submit {problem_id} CPP20 {ref_file} -tl 2.000 -ml 262144\nquit\n"
-    res = subprocess.run(
-        ["dmoj-cli", "-c", os.environ["DMOJ_JUDGE_CONFIG"], "--no-ansi", "-e", "CPP20"],
-        input=verify_cmd,
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    if "AC [" not in res.stdout or "TLE [" in res.stdout or "WA [" in res.stdout:
-        raise RuntimeError(f"Self-verification failed:\n{res.stdout}\n{res.stderr}")
+        verify_cmd = f"submit {problem_id} CPP20 {ref_file} -tl 2.000 -ml 262144\nquit\n"
+        res = subprocess.run(
+            ["dmoj-cli", "-c", os.environ["DMOJ_JUDGE_CONFIG"], "--no-ansi", "-e", "CPP20"],
+            input=verify_cmd,
+            text=True,
+            capture_output=True,
+            check=True,
+        )
+        expected_cases = len(tiers) * cases_per_tier
+        ac_count = len(re.findall(r"Test case\s+\d+\s+AC\s+\[", res.stdout))
+        if "Done grading " not in res.stdout or ac_count != expected_cases:
+            raise RuntimeError(
+                f"Self-verification failed (ac_count={ac_count}/{expected_cases}):\n{res.stdout}\n{res.stderr}"
+            )
+    except Exception:
+        shutil.rmtree(target_dir, ignore_errors=True)
+        raise
 
 print(f"OK: Generated and cptbox-verified seeded testdata at {target_dir} ({len(tiers)} tiers x {cases_per_tier} cases)")
 PY

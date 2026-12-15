@@ -181,13 +181,18 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 	}
 
 	// 4. Self-verify reference_solution_cpp inside cptbox via dmoj-cli across all tiers.
+	expectedCounts := make([]int, len(sortedTiers))
+	for i := range expectedCounts {
+		expectedCounts[i] = casesPerTier
+	}
 	parsed, gradeErr := h.Grader.Grade(ctx, runner.GradeRequest{
-		ProblemID:     job.ProblemID,
-		Language:      "cpp20",
-		SourceCode:    job.ReferenceSolutionCPP,
-		TimeLimitMS:   job.TimeLimitMS,
-		MemoryLimitMB: job.MemoryLimitMB,
-		SubtaskTiers:  sortedTiers,
+		ProblemID:             job.ProblemID,
+		Language:              "cpp20",
+		SourceCode:            job.ReferenceSolutionCPP,
+		TimeLimitMS:           job.TimeLimitMS,
+		MemoryLimitMB:         job.MemoryLimitMB,
+		SubtaskTiers:          sortedTiers,
+		ExpectedCasesPerBatch: expectedCounts,
 	})
 
 	benchmarks := make([]contracts.SubtaskBenchmarkPayload, 0, len(parsed.SubtaskTimings))

@@ -251,8 +251,8 @@ flowchart LR
     end
 
     subgraph SandboxZone["Vùng Thực thi Cô lập (Zero DB Credentials)"]
-        VW["Verification Worker (Go)<br/>dmoj/judge-small + cptbox"]
-        JW["Judging Workers xN (Go)<br/>dmoj/judge-small + cptbox"]
+        VW["Verification Worker (Go)<br/>DMOJ/judge-server (cptbox)"]
+        JW["Judging Workers xN (Go)<br/>DMOJ/judge-server (cptbox)"]
         VOL[("Shared Volume<br/>/data/problems")]
     end
 
@@ -363,7 +363,7 @@ sequenceDiagram
 ### 6.1 Tech Stack
 - **Frontend:** React + TypeScript + `@monaco-editor/react` + **`web-tree-sitter` (WASM language packs: C++, Python) + Client Formatter** (không chạy Backend Full LSP).
 - **Core Gateway:** Go (`net/http`, `pgx`, `go-redis`, `golang.org/x/sync/singleflight`), PostgreSQL 16, Redis 7 Streams.
-- **Judge Worker:** Go Redis Streams consumer bọc `dmoj/judge-small` (`dmoj-cli` + `cptbox`).
+- **Judge Worker:** Go Redis Streams consumer bọc multi-arch `debian:trixie-slim` + `DMOJ/judge-server@1245dc4` (`dmoj-cli` + `cptbox`).
 - **AI Service:** Python (FastAPI) gọi `gemini-3.8-flash` với structured JSON output (chi tiết tại `docs/long/`).
 - **Contract & Mock Tooling:** OpenAPI 3.0.3, Swagger UI (`swaggerapi/swagger-ui`), Stoplight Prism 4 (`stoplight/prism:4`).
 

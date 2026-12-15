@@ -4,10 +4,10 @@ Tài liệu này ghi nhận các quyết định kiến trúc cốt lõi (Archit
 
 ---
 
-## ADR-01: Tách rời `dmoj/judge-small` (Headless) thay vì triển khai nguyên khối DMOJ Monolith
+## ADR-01: Tách rời DMOJ Sandbox (`cptbox` Headless) thay vì triển khai nguyên khối DMOJ Monolith
 
 - **Bối cảnh:** AlgoBloom cần sandbox chấm bài C++/Python an toàn (cách ly syscall, giới hạn CPU/RAM chính xác) để đo thời gian chạy theo từng subtask phân tầng ($N = 10^2, 10^3, 10^4, 10^5$).
-- **Quyết định:** Chỉ sử dụng container tối giản `dmoj/judge-small` kèm `dmoj-cli` và `cptbox` ở chế độ headless, được bọc bởi một Go Redis Streams Worker (`services/judge-worker/`). Không triển khai DMOJ Django site, Celery, hay Bridge server gốc.
+- **Quyết định:** Sử dụng runtime tối giản headless kèm `dmoj-cli` và `cptbox` (khởi đầu spike trên `dmoj/judge-small`, sau nâng cấp lên multi-arch `debian:trixie-slim` + pinned `DMOJ/judge-server@1245dc4` hỗ trợ `amd64`/`arm64`), được bọc bởi Go Redis Streams Worker (`services/judge-worker/`). Không triển khai DMOJ Django site, Celery, hay Bridge server gốc.
 - **Lý do & Đánh đổi:**
   - *Ưu điểm:* Giảm mạnh footprint tài nguyên, loại bỏ phụ thuộc vào schema Django/MySQL của DMOJ, kiểm soát trực tiếp định dạng `subtask_timings[]` trả về cho AI Coach.
   - *Nhược điểm:* Nhóm tự viết lớp wrapper gọi `dmoj-cli`, đóng gói `init.yml` và parse kết quả đầu ra.
@@ -96,7 +96,7 @@ Tài liệu này ghi nhận các quyết định kiến trúc cốt lõi (Archit
 
 | Chủ đề | Lựa chọn chốt (AlgoBloom) | Phương án loại bỏ | Đánh đổi chính |
 | :--- | :--- | :--- | :--- |
-| Sandbox chấm bài | `dmoj/judge-small` + Go Worker | DMOJ Monolith | Tự viết wrapper đổi lấy nhẹ và tách DB hoàn toàn |
+| Sandbox chấm bài | Headless `DMOJ/judge-server@1245dc4` (`cptbox`) + Go Worker | DMOJ Monolith | Tự viết wrapper đổi lấy nhẹ, đa kiến trúc và tách DB hoàn toàn |
 | Giao tiếp Worker | Redis Streams (`XREADGROUP`) | HTTP Load Balancer | Thêm polling `jobs` đổi lấy backpressure & resilience |
 | Điều phối SOA | Gateway Orchestration (Option A) | Event Choreography | Gateway nhiều logic hơn đổi lấy bảo mật 1 nguồn chân lý DB |
 | Phân tích Big-O | Subtask thực nghiệm + LLM | Chỉ LLM đọc code | `generator.py` phức tạp hơn đổi lấy chẩn đoán có căn cứ |

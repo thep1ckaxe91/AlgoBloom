@@ -31,13 +31,13 @@
 
 ### Yêu cầu môi trường
 - **Docker** & **Docker Compose v2** (Linux / Docker Desktop)
-- Tùy chọn để chạy local unit tests/FE: **Go 1.22+**, **Python 3.12 + `uv`**, **Node.js 22+ / npm**
+- Tùy chọn để chạy local unit tests/FE: **Go 1.22+**, **Python 3.12 + `uv`**, **Node.js 22.13+ (hoặc 24+) / npm**
 
 ### 3.1. Cấu hình biến môi trường
 ```bash
 git clone https://github.com/thep1ckaxe91/AlgoBloom.git
 cd AlgoBloom
-cp .env.example .env
+[ -f .env ] || cp .env.example .env
 ```
 *(Mặc định `.env.example` đặt `MOCK_AI=true` để chạy ổn định offline. Khi chạy live Gemini, đặt `MOCK_AI=false` và điền `GEMINI_API_KEY` trong `.env` — tuyệt đối không commit `.env`.)*
 
@@ -45,15 +45,15 @@ cp .env.example .env
 ```bash
 docker compose --profile full up -d --build --wait
 docker compose --profile full ps
-# Tùy chọn: tạo & tự xác minh testdata cho đề mẫu Longest Increasing Energy Chain (002_seed.sql)
+# Bắt buộc trước khi submit vào đề seed Longest Increasing Energy Chain (002_seed.sql); hoặc tạo đề mới qua Studio Generate/Verify
 ./scripts/seed-demo-testdata.sh
 ```
 Các endpoint sau khi khởi động:
 - **Core Go Gateway:** `http://localhost:8000` (`GET /health`)
 - **Swagger UI:** `http://localhost:8080` *(mặc định trỏ về `http://localhost:8000`)*
-- **PostgreSQL 16:** tự động áp dụng `001_init.sql` (7 bảng) & `002_seed.sql` (tài khoản mẫu, 8 tags, 1 đề bài mẫu) trong mạng nội bộ `db_net`
-- **Redis 7:** Streams broker + TTL refresh store trong mạng nội bộ `broker_net`
-- **AI Service (`:8001` nội bộ):** mạng `ai_net`
+- **PostgreSQL 16:** tự động áp dụng `001_init.sql` (7 bảng) & `002_seed.sql` (tài khoản mẫu, 8 tags, 1 đề bài mẫu) trên `db_net` *(Compose dev publish `5432` ra host để kiểm tra cục bộ)*
+- **Redis 7:** Streams broker + TTL refresh store trên `broker_net` *(Compose dev publish `6379` ra host để kiểm tra cục bộ)*
+- **AI Service (`:8001` nội bộ):** mạng `ai_net` *(không publish cổng ra host)*
 - **Judge Verify Worker (`:rw`) & Judge Worker (`:ro`):** mạng `broker_net` (`internal: true`)
 
 Khởi chạy Frontend SPA (từ thư mục `frontend/`):
@@ -64,12 +64,16 @@ VITE_API_BASE_URL=http://localhost:8000 npm run dev
 # Mở trình duyệt tại http://localhost:5173
 ```
 
-### 3.3. Khôi phục dữ liệu sạch (Deterministic DB & Volume Reset)
+### 3.3. Dừng Stack & Khôi phục dữ liệu sạch (Deterministic DB & Volume Reset)
 ```bash
+# Dừng tạm thời mà vẫn giữ dữ liệu volume
+docker compose --profile full stop
+
+# Xóa container + volume để tái tạo lại dữ liệu seed gốc từ đầu
 docker compose --profile full down -v --remove-orphans
 docker compose --profile full up -d --wait
 ```
-Lệnh `-v` xóa sạch `pg_data`, `redis_data`, `problems_data` và tái tạo lại dữ liệu seed gốc trong < 30 giây.
+Lệnh `-v` xóa sạch `pg_data`, `redis_data`, `problems_data` và tái tạo lại dữ liệu seed gốc (xem thêm [Frontend Quickstart](docs/son/t15/frontend-quickstart.md) và [AI API Quickstart](docs/long/t15/05-api-product-va-quickstart.md)).
 
 ---
 
@@ -77,16 +81,16 @@ Lệnh `-v` xóa sạch `pg_data`, `redis_data`, `problems_data` và tái tạo 
 
 ### 4.1. Unit & Integration Tests từng dịch vụ
 ```bash
-# 1. Core Gateway (Go — unit tests + coverage)
+# 1. Core Gateway (Go — 30 unit/integration tests + race/coverage)
 (cd services/gateway && go vet ./... && go test -v -race -cover ./...)
 
-# 2. Judge Worker (Go — parser, verify/judge handlers, Redis Streams + coverage)
+# 2. Judge Worker (Go — 20 tests: parser batch-case check, verify/judge handlers, Redis job_id dedup)
 (cd services/judge-worker && go vet ./... && go test -v -race -cover ./...)
 
-# 3. AI Pedagogical Service (Python FastAPI — pytest)
+# 3. AI Pedagogical Service (Python FastAPI — 646 passed, 1 skipped on internal contract 0.5.0 / PR #67)
 (cd services/ai-service && uv run pytest -v)
 
-# 4. Frontend SPA (React + Tree-sitter WASM — lint, 454 tests, production build)
+# 4. Frontend SPA (React + Tree-sitter WASM — lint, 630 tests, build; 36/36 Browser E2E Full Stack AI Mock per PR #63)
 (cd frontend && npm run lint && npm test && npm run build)
 ```
 

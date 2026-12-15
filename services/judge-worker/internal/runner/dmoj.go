@@ -32,12 +32,13 @@ var (
 
 // GradeRequest defines inputs for executing one submission inside dmoj-cli + cptbox.
 type GradeRequest struct {
-	ProblemID     string
-	Language      string
-	SourceCode    string
-	TimeLimitMS   int
-	MemoryLimitMB int
-	SubtaskTiers  []contracts.SubtaskTierPayload
+	ProblemID             string
+	Language              string
+	SourceCode            string
+	TimeLimitMS           int
+	MemoryLimitMB         int
+	SubtaskTiers          []contracts.SubtaskTierPayload
+	ExpectedCasesPerBatch []int
 }
 
 // ParsedRun captures deterministic grading results parsed from dmoj-cli output.
@@ -120,8 +121,35 @@ func BuildInitYAML(tiers []contracts.SubtaskTierPayload, casesPerTier int) ([]by
 	return yaml.Marshal(&cfg)
 }
 
+// ReadExpectedBatchCaseCounts reads DMOJ init.yml and returns the expected test case count per batch.
+// Minimal fixtures without test_cases entries (archive only) return (nil, nil) for backward compatibility.
+func ReadExpectedBatchCaseCounts(initPath string) ([]int, error) {
+	raw, err := os.ReadFile(initPath)
+	if err != nil {
+		return nil, err
+	}
+	var cfg dmojInitConfig
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		return nil, fmt.Errorf("parse init.yml %s: %w", initPath, err)
+	}
+	if len(cfg.TestCases) == 0 {
+		return nil, nil
+	}
+	counts := make([]int, len(cfg.TestCases))
+	for i, b := range cfg.TestCases {
+		counts[i] = len(b.Batched)
+	}
+	return counts, nil
+}
+
 // ParseDMOJOutput deterministically parses `dmoj-cli --no-ansi` stdout into contract verdicts and per-tier timings.
 func ParseDMOJOutput(raw string, tiers []contracts.SubtaskTierPayload) ParsedRun {
+	return ParseDMOJOutputWithExpected(raw, tiers, nil)
+}
+
+// ParseDMOJOutputWithExpected parses `dmoj-cli --no-ansi` output and fails closed to IE if expected batch
+// counts are provided and any AC batch appears truncated relative to init.yml.
+func ParseDMOJOutputWithExpected(raw string, tiers []contracts.SubtaskTierPayload, expectedCasesPerBatch []int) ParsedRun {
 	res := ParsedRun{
 		Status:         "IE",
 		SubtaskTimings: []contracts.SubtaskTimingPayload{},
@@ -289,6 +317,30 @@ func ParseDMOJOutput(raw string, tiers []contracts.SubtaskTierPayload) ParsedRun
 		return res
 	}
 
+	// Fail closed if an AC batch reported fewer test cases than expected in init.yml (truncated output).
+	if len(expectedCasesPerBatch) > 0 {
+		for idx, expected := range expectedCasesPerBatch {
+			if expected <= 0 {
+				continue
+			}
+			batchNum := idx + 1
+			acc, ok := batches[batchNum]
+			parsedCount := 0
+			if ok && acc.seen {
+				parsedCount = acc.totalCases
+			}
+			if !ok || !acc.seen || acc.totalCases == 0 || (acc.status == "AC" && acc.totalCases < expected) {
+				res.Status = "IE"
+				res.Score = 0
+				res.MaxTimeMS = maxTimeMS
+				res.MaxMemoryKB = maxMemoryKB
+				res.SubtaskTimings = timings
+				res.CompilerOutput = fmt.Sprintf("incomplete judge output: batch #%d parsed %d of %d test cases", batchNum, parsedCount, expected)
+				return res
+			}
+		}
+	}
+
 	if totalScore > 100 {
 		totalScore = 100
 	}
@@ -419,7 +471,7 @@ func (e *DMOJExecutor) Grade(ctx context.Context, req GradeRequest) (ParsedRun, 
 
 	runErr := cmd.Run()
 	raw := combined.String()
-	parsed := ParseDMOJOutput(raw, req.SubtaskTiers)
+	parsed := ParseDMOJOutputWithExpected(raw, req.SubtaskTiers, req.ExpectedCasesPerBatch)
 
 	if runErr != nil && parsed.Status != "CE" && (parsed.Status == "IE" || !strings.Contains(raw, "Done grading ")) {
 		return parsed, fmt.Errorf("dmoj-cli execution failed: %w (output: %s)", runErr, truncateStr(raw, 512))
