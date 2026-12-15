@@ -224,3 +224,10 @@ def test_summarize_kinds_verdicts():
     assert res["verdict"] == {"A": "PASS", "B": "PASS", "C": "PASS"}  # 5/7 = 71%
     few = research_live.summarize_kinds([_r9("B", "any_valid")] * 4)
     assert few["verdict"]["B"].startswith("INCONCLUSIVE")
+
+
+def test_r9_request_finds_the_stored_request():
+    assert research_live.r9_request({"arm": "B", "id": "r9b-2sat-2000"})["output_kinds"] == research_live.ALL_KINDS
+    assert "output_kinds" not in research_live.r9_request({"arm": "A", "id": "r9-2sat-2200"})
+    with pytest.raises(KeyError):
+        research_live.r9_request({"arm": "B", "id": "nope"})

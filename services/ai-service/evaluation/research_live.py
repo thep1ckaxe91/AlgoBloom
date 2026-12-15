@@ -372,6 +372,16 @@ def summarize_natural(records: list[dict]) -> dict:
 
 # ---------- R9: output kinds and the checker ----------
 
+def r9_request(rec: dict) -> dict:
+    """The request a stored R9/R9b record was generated for."""
+    for path in (R9_REQUESTS, R9B_REQUESTS, REQUESTS):
+        for item in json.loads(path.read_text(encoding="utf-8")):
+            if item["id"] == rec["id"]:
+                kinds = {"output_kinds": ALL_KINDS} if rec.get("arm") == "B" else {}
+                return item["request"] | kinds
+    raise KeyError(rec["id"])
+
+
 def r9_plan(requests: Path | None = None) -> list[tuple[str, str, str, dict]]:
     """(arm, id, group, request). A: exact only (default); B: all kinds allowed; C: standard requests.
 
