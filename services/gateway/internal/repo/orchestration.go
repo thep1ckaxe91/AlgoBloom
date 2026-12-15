@@ -102,6 +102,8 @@ type ApplyVerifyResultParams struct {
 	ErrorCode    *string
 	ErrorMessage *string
 	CompletedAt  time.Time
+	// NeedsReview sends a verified problem to PENDING_REVIEW instead of PUBLISHED (job still COMPLETED).
+	NeedsReview bool
 }
 
 // ApplyJudgeResultParams defines inputs for processing a judge_results stream event.
@@ -468,6 +470,9 @@ func (s *Store) ApplyVerifyResult(ctx context.Context, params ApplyVerifyResultP
 	if params.Verified {
 		problemStatus = "PUBLISHED"
 		jobStatus = "COMPLETED"
+		if params.NeedsReview {
+			problemStatus = "PENDING_REVIEW"
+		}
 	}
 
 	const updateProblemSQL = `

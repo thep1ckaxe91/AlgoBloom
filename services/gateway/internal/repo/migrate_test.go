@@ -19,10 +19,11 @@ func TestListMigrationFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMigrationFiles(applySeed=true): %v", err)
 	}
-	if len(withSeed) != 2 {
-		t.Fatalf("expected 2 SQL files with seed, got %v", withSeed)
+	if len(withSeed) != 3 {
+		t.Fatalf("expected 3 SQL files with seed, got %v", withSeed)
 	}
-	if filepath.Base(withSeed[0]) != "001_init.sql" || filepath.Base(withSeed[1]) != "002_seed.sql" {
+	if filepath.Base(withSeed[0]) != "001_init.sql" || filepath.Base(withSeed[1]) != "002_seed.sql" ||
+		filepath.Base(withSeed[2]) != "003_problem_review.sql" {
 		t.Fatalf("unexpected migration order: %v", withSeed)
 	}
 
@@ -30,8 +31,9 @@ func TestListMigrationFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListMigrationFiles(applySeed=false): %v", err)
 	}
-	if len(withoutSeed) != 1 || filepath.Base(withoutSeed[0]) != "001_init.sql" {
-		t.Fatalf("expected only 001_init.sql when applySeed=false, got %v", withoutSeed)
+	if len(withoutSeed) != 2 || filepath.Base(withoutSeed[0]) != "001_init.sql" ||
+		filepath.Base(withoutSeed[1]) != "003_problem_review.sql" {
+		t.Fatalf("expected 001_init.sql and 003_problem_review.sql when applySeed=false, got %v", withoutSeed)
 	}
 }
 
