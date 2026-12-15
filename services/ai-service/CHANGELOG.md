@@ -4,6 +4,18 @@ Contract: `openapi.yaml` (`info.version`) and `schemas/*.schema.json`. Only cons
 Rules: [docs/long/t15/02-lifecycle-va-versioning.md](../../docs/long/t15/02-lifecycle-va-versioning.md), section 2.
 Minor = additive, Gateway needs no change. Major = breaking, needs a migration plan.
 
+## 0.6.0 (2026-12-15)
+
+Additive. Gateway needs no change: without `output_kinds` every problem stays `exact`, as before.
+Protocol and results: `docs/long/research/04-protocol-r9.md`.
+
+- Added optional `output_kinds` to the `generate-problem` request: the kinds the Judge can grade
+  (`exact`, `any_valid`, `float`); must contain `exact`; default `["exact"]`.
+- Added optional `output_kind`, `float_precision` (only with `float`) and `checker_code` (only with
+  `any_valid`, Python 3, testlib argument order) to the `generate-problem` response. A kind the
+  request did not list is `INVALID_MODEL_OUTPUT`.
+- The generate prompt asks for a unique output when only `exact` is allowed.
+
 ## 0.5.0 (2026-12-14)
 
 Additive. Gateway needs no change; the new parts are optional. Tag `Research` in `openapi.yaml`.

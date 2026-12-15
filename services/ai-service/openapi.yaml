@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AlgoBloom AI Pedagogical Service (internal)
-  version: 0.5.0
+  version: 0.6.0
   summary: Internal contract between Core Gateway and the AI Service.
   description: |
     Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
@@ -89,6 +89,15 @@ paths:
         one model call and returns a corrected problem under the same rules. `attempt` is 1 or 2;
         the caller keeps the count and stops after 2. Live result (14/12): 30/30 injected faults
         fixed after one call, no other check broken.
+
+        Output kinds (contract 0.6.0, protocol R9). Optional request `output_kinds` lists what the
+        Judge can grade; absent means `["exact"]`, and then a problem with several correct outputs
+        must make its output unique. A response `output_kind` outside that list is invalid model
+        output (502). Absent `output_kind` means `exact`: compare tokens with the reference output.
+        - `float`: `float_precision` p; accept absolute or relative error 10^-p (DMOJ `floats`).
+        - `any_valid`: `checker_code`, Python 3, run as `checker.py <input> <output> <answer>`
+          (output = contestant, answer = reference); exit 0 accept, 1 reject, 3 checker error
+          (DMOJ `bridged` checker, `type: testlib`). Send `any_valid` only once the Judge loads it.
       operationId: generateProblem
       parameters:
         - $ref: '#/components/parameters/RequestId'

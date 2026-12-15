@@ -35,6 +35,7 @@ Response examples there are labelled mock fixtures (`model_version: mock-fixture
 - `POST /internal/ai/adversarial-solutions`: one wrong, one slow and one independent correct C++ program for a problem; the caller runs them on the tests (`quality_score` = share of valid adversarial programs the tests reject).
 - `POST /internal/ai/coverage-report`: (tag, difficulty band) gaps of the problem bank; no model call.
 - `generate-problem` with `revision`: send back a problem that failed verification with the failed checks.
+- `generate-problem` with `output_kinds` (contract 0.6.0): allow `float` (`float_precision`) or `any_valid` (`checker_code`, Python, testlib order) once the Judge grades them; default `["exact"]`.
 - Protocol and results: [`docs/long/research/`](../../docs/long/research/).
 
 ### 4. `GET /health`
