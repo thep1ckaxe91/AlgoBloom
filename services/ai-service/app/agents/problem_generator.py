@@ -48,6 +48,14 @@ def _model_output_schema() -> dict[str, Any]:
     return {"anyOf": [output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED), UNSATISFIABLE_SCHEMA]}
 
 
+def _kind_allowed(problem: dict[str, Any], allowed: list[str]) -> list[ErrorDetail]:
+    """The judge grades only the kinds the caller listed (default exact)."""
+    kind = problem.get("output_kind", "exact")
+    if kind in allowed:
+        return []
+    return [ErrorDetail("output_kind", f"{kind} is not in the request's output_kinds")]
+
+
 class ProblemGenerator(Agent):
     def __init__(self, llm: LLMClient, policy: RetryPolicy, deadline_ms: int, *, language: str = "en"):
         super().__init__(llm, policy, deadline_ms)
@@ -74,7 +82,9 @@ class ProblemGenerator(Agent):
         if data.get("unsatisfiable") is not None:
             self._refuse(data)
         data["model_version"] = self.llm.model_version
-        self.check(schemas.GENERATE_RESPONSE, data, schemas.generate_business_rules)
+        allowed = request.get("output_kinds") or ["exact"]
+        self.check(schemas.GENERATE_RESPONSE, data,
+                   lambda problem: schemas.generate_business_rules(problem) + _kind_allowed(problem, allowed))
         return data
 
     @staticmethod
