@@ -96,9 +96,12 @@ def test_kind_rules_and_fields_follow_the_request():
     system = prompts.generate_system("en", ("exact", "any_valid", "float"))
     assert "lexicographically smallest" in system
     assert "checker.py <input_file> <output_file> <answer_file>" in system
-    fields = _model_output_schema(("exact", "float"))["anyOf"][0]["properties"]
-    assert fields["output_kind"]["enum"] == ["exact", "float"]
-    assert "float_precision" in fields and "checker_code" not in fields
+    exact, real, refusal = _model_output_schema(("exact", "float"))["anyOf"]
+    assert exact["properties"]["output_kind"]["enum"] == ["exact"] and "float_precision" not in exact["properties"]
+    assert real["properties"]["output_kind"]["enum"] == ["float"] and "float_precision" in real["required"]
+    assert "checker_code" not in real["properties"] and "unsatisfiable" in refusal["properties"]
+    every = _model_output_schema(("exact", "any_valid", "float"))["anyOf"]
+    assert "checker_code" in every[1]["required"] and len(every) == 4
 
 
 def test_model_sees_kind_fields_only_when_allowed():
@@ -106,6 +109,7 @@ def test_model_sees_kind_fields_only_when_allowed():
     generator = ProblemGenerator(llm, RetryPolicy(max_retries=0, base_backoff_ms=1), 90_000)
     asyncio.run(generator.run(GENERATE_REQUEST))
     asyncio.run(generator.run(GENERATE_REQUEST | {"output_kinds": ["float", "exact"]}))
-    first, second = (r.output_schema["anyOf"][0]["properties"] for r in llm.requests)
-    assert "output_kind" not in first and second["output_kind"]["enum"] == ["exact", "float"]
+    first, second = (r.output_schema["anyOf"] for r in llm.requests)
+    assert "output_kind" not in first[0]["properties"]
+    assert [v["properties"]["output_kind"]["enum"] for v in second[:2]] == [["exact"], ["float"]]
     assert "output_kind" not in llm.requests[0].system and "float_precision" in llm.requests[1].system

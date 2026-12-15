@@ -1,3 +1,4 @@
+import copy
 import re
 from functools import cache
 from typing import Any
@@ -43,6 +44,7 @@ def _plain(reason: str) -> str:
 
 
 _KIND_FIELDS = {"float": "float_precision", "any_valid": "checker_code"}
+_KIND_ONLY = ("output_kind", "float_precision", "checker_code")
 
 
 def _allowed_kinds(request: dict[str, Any]) -> tuple[str, ...]:
@@ -54,14 +56,23 @@ def _model_output_schema(kinds: tuple[str, ...] = ("exact",)) -> dict[str, Any]:
     """What the model may return: a problem or a refusal. Shared, read-only.
 
     With exact only (the default) the model sees the schema as before 0.6.0: no output_kind fields.
+    Otherwise one problem variant per allowed kind, each requiring its own field (R9b: a declared
+    any_valid without checker_code or float without float_precision was the remaining invalid output).
     """
-    hidden = [f for k, f in _KIND_FIELDS.items() if k not in kinds]
+    base = output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED + _KIND_ONLY)
     if kinds == ("exact",):
-        hidden.append("output_kind")
-    problem = output_schema(schemas.GENERATE_RESPONSE, _SERVICE_OWNED + tuple(hidden))
-    if "output_kind" in problem["properties"]:
-        problem["properties"]["output_kind"] = dict(problem["properties"]["output_kind"], enum=list(kinds))
-    return {"anyOf": [problem, UNSATISFIABLE_SCHEMA]}
+        return {"anyOf": [base, UNSATISFIABLE_SCHEMA]}
+    fields = schemas.load(schemas.GENERATE_RESPONSE)["properties"]
+    variants = []
+    for kind in kinds:
+        variant = copy.deepcopy(base)
+        variant["properties"]["output_kind"] = dict(fields["output_kind"], enum=[kind])
+        variant["required"] = [*variant["required"], "output_kind"]
+        if field := _KIND_FIELDS.get(kind):
+            variant["properties"][field] = fields[field]
+            variant["required"].append(field)
+        variants.append(variant)
+    return {"anyOf": [*variants, UNSATISFIABLE_SCHEMA]}
 
 
 def _kind_allowed(problem: dict[str, Any], allowed: tuple[str, ...]) -> list[ErrorDetail]:
