@@ -6,7 +6,7 @@ import json
 import pytest
 
 from app import schemas
-from app.agents import ProblemGenerator
+from app.agents import ProblemGenerator, prompts
 from app.errors import AIErrorCode, AIServiceError
 from app.llm_client import RetryPolicy
 from app.llm_client.mock import _fixture
@@ -84,3 +84,8 @@ def test_request_output_kinds_reach_the_model(make_client):
     assert r.status_code == 200, r.text
     assert '"output_kinds"' in llm.requests[0].user and "output_kind" not in r.json()
 
+
+def test_prompt_explains_kinds_and_the_checker_contract():
+    system = prompts.generate_system("en")
+    assert "absent means [\"exact\"]" in system and "lexicographically smallest" in system
+    assert "checker.py <input_file> <output_file> <answer_file>" in system
