@@ -49,7 +49,26 @@
               }
             }
           },
-          "enqueued_at": { "type": "string", "format": "date-time" }
+          "enqueued_at": { "type": "string", "format": "date-time" },
+          "attempt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2,
+            "description": "Optional. 0 or absent: first verification. 1-2: re-verification after a revision; echoed in verify_results."
+          },
+          "oracle": {
+            "type": "object",
+            "description": "Optional, from POST /internal/ai/test-oracle. Absent: verification behaves as before.",
+            "required": ["validator_py", "small_max_n", "output_kind"],
+            "properties": {
+              "validator_py": { "type": "string", "minLength": 1, "description": "Reads one input on stdin; exit 0 valid, 1 invalid." },
+              "small_max_n": { "type": "integer", "minimum": 1, "maximum": 1000 },
+              "output_kind": { "type": "string", "enum": ["exact", "float", "any_valid"] },
+              "float_precision": { "type": "integer", "minimum": 1, "maximum": 12 },
+              "brute_cpp": { "type": "string", "description": "exact and float: brute force written from the statement." },
+              "valid_py": { "type": "string", "description": "any_valid: `valid.py <input> <output>`; exit 0 correct, 1 not." }
+            }
+          }
         }
       },
       "example": {
@@ -103,7 +122,25 @@
           },
           "error_code": { "type": ["string", "null"] },
           "error_message": { "type": ["string", "null"] },
-          "completed_at": { "type": "string", "format": "date-time" }
+          "completed_at": { "type": "string", "format": "date-time" },
+          "attempt": { "type": "integer", "minimum": 0, "maximum": 2, "description": "Optional. Echo of verify_jobs.attempt." },
+          "oracle_status": {
+            "type": "string",
+            "enum": ["checked", "unusable", "error"],
+            "description": "Optional, only when the job carried an oracle and the reference passed. unusable: the brute force did not compile or failed on most small tests; no flags are raised."
+          },
+          "oracle_flags": {
+            "type": "array",
+            "description": "Optional. Problems the oracle found; they never change `verified`.",
+            "items": {
+              "type": "object",
+              "required": ["code", "note"],
+              "properties": {
+                "code": { "type": "string", "enum": ["INPUT_INVALID", "ORACLE_MISMATCH", "ORACLE_REJECTS_REFERENCE"] },
+                "note": { "type": "string", "maxLength": 500, "description": "Smallest failing input and the two outputs, clipped." }
+              }
+            }
+          }
         }
       },
       "example": {
