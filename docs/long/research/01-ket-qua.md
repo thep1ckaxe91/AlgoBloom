@@ -1,8 +1,8 @@
 # Kết quả các hướng nghiên cứu của Long (14/12/2026)
 
-Protocol và ngưỡng: [`00-protocol.md`](00-protocol.md), chốt trước khi chạy (commit "docs(long): pre-register the protocol for the research directions", trước mọi commit kết quả). Không đổi ngưỡng sau khi thấy kết quả.
+Protocol và ngưỡng: [`00-protocol.md`](00-protocol.md), chốt trước khi chạy (commit `49b8666`). Không đổi ngưỡng sau khi thấy kết quả.
 Chi phí gọi model thật: 0,76 USD (R2 0,23 + R3 0,53), trần 4 USD.
-Các lần chạy ghi commit `39de5d0` (R2) và `a4aee22` (R3) của nhánh trước khi rebase; code AI Service giống hệt các commit cùng tên trên nhánh này.
+Hai lần chạy ghi commit `a4aee22` (R3) và `39de5d0` (R2) của nhánh nháp; code giống hệt `358de5d` và `ddec746` trên nhánh này.
 
 ## Tóm tắt
 
