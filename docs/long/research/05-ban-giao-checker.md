@@ -11,7 +11,7 @@ Phần AI Service đã xong. Phần Judge (Nam) và Gateway (Khánh) dưới đ�
 
 | Trường | Khi nào | Ý nghĩa |
 |---|---|---|
-| request `output_kinds` | tuỳ chọn, mặc định `["exact"]` | Loại mà Judge chấm được. Chỉ có `exact` thì model phải ép output duy nhất |
+| request `output_kinds` | tuỳ chọn, mặc định `["exact"]` | Loại mà Judge chấm được. Không gửi thì hành vi như cũ |
 | response `output_kind` | tuỳ chọn, vắng = `exact` | `exact`, `float` hoặc `any_valid` |
 | `float_precision` | chỉ khi `float` | Chấp nhận sai số tuyệt đối hoặc tương đối 10^-p |
 | `checker_code` | chỉ khi `any_valid` | Python 3: `checker.py <input> <output> <answer>` (output = học sinh, answer = output reference); thoát 0 = đúng, 1 = sai, 3 = lỗi checker |
@@ -60,4 +60,9 @@ checker:
 
 ## Kết quả đo
 
-Xem `03-ket-qua-bo-sung.md`, mục R9.
+R9 (15/12) chưa đạt: `any_valid` mới có 4 đề, chưa đủ kết luận, và chưa có đề `float`. Chi tiết ở `03-ket-qua-bo-sung.md`, mục R9.
+- Trên 4 đề `any_valid`:
+  - checker chấp nhận reference và từ chối output hỏng 4/4;
+  - ở 2/4 đề, so token sẽ chấm `WA` một lời giải đúng.
+- Chưa nên bật `any_valid` trên Gateway cho tới khi có lần đo đạt ngưỡng.
+- Phần Judge ở trên vẫn dùng được, vì nó chỉ đọc trường `output_kind` khi có.

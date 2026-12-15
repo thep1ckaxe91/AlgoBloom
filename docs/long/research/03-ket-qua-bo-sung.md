@@ -1,4 +1,4 @@
-# Kết quả bổ sung: R7, R8 và R8b (14–15/12/2026)
+# Kết quả bổ sung: R7, R8, R8b và R9 (14–15/12/2026)
 
 Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước khi chạy (commit "docs(long): pre-register R7 …", trước mọi commit kết quả). Hai lần chạy ghi commit `34b4760` (R7) và `a2a4055` (R8) của nhánh trước khi rebase; code giống hệt các commit cùng tên trên nhánh này. Chi phí: R7 0,63 USD (trần 1,5), R8 1,14 USD (trần 2).
 
@@ -7,6 +7,7 @@ Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước kh
 | R7 Test cực trị trong generator | **Đạt** | Giữ quy tắc "seed chẵn → test xấu nhất" trong prompt sinh đề |
 | R8 Tự sửa đề trên lỗi tự nhiên | **Không kết luận** (2 lỗi, cần ≥ 3) | Không đổi; `revision` giữ theo R3 |
 | R8b Lỗi tự nhiên, 20 đề rất khó | **Đạt** (3/3 sửa xong) | `revision` có thêm bằng chứng trên lỗi tự nhiên |
+| R9 Đề nhiều đáp án, checker | **Không đạt** (A, C không đạt; B không kết luận) | Quy tắc chỉ gửi khi request cho phép; `any_valid`, `float` chưa dùng |
 
 ## R7. Test cực trị
 
@@ -58,8 +59,45 @@ Protocol: [`02-protocol-bo-sung.md`](02-protocol-bo-sung.md), chốt trước kh
   - thêm vào prompt sinh đề quy tắc "output phải duy nhất; nếu nhiều đáp án thì quy định chọn đáp án nào";
   - hoặc Judge hỗ trợ checker riêng.
 
+## R9. Đề nhiều đáp án và checker do AI viết
+
+Protocol: [`04-protocol-r9.md`](04-protocol-r9.md), chốt trước khi chạy. Nguồn: `evaluation/results/2026-12-15-research-kinds-r9/`.
+
+- Lần chạy chạm trần chi phí và dừng sau 29/33 yêu cầu: nhánh C thiếu 4 đề. Chi 2,61 USD (trần 2,5; bộ theo dõi kiểm 15 giây một lần nên vượt 0,11).
+- `summary.json` tính lại từ `kinds.jsonl` bằng cùng hàm `summarize_kinds`.
+
+| Nhánh | Kết quả | Ngưỡng | Kết luận |
+|---|---|---|---|
+| A: 10 đề nhiều đáp án, chỉ `exact` | 6/10 qua 7 kiểm tra; lời giải đúng độc lập được chấp nhận 5/6 | ≥ 8/10 và ≥ 80% | **Không đạt** |
+| B: 10 nhiều đáp án + 3 số thực, cho phép mọi loại | `any_valid` 4/10, `float` 0/3; đủ 4 điều kiện 3/4 | ≥ 5 đề `any_valid`, ≥ 70% | **Không kết luận** |
+| C: đề chuẩn | 5/6 qua 7 kiểm tra (4 đề chưa chạy) | ≥ 9/10 | **Không đạt** |
+
+**Phát hiện:**
+
+- **Model không tuân thủ danh sách loại được phép.** Ở nhánh A, 3/10 đề model vẫn khai `any_valid` dù request chỉ cho `exact`. AI Service chặn đúng như thiết kế (`INVALID_MODEL_OUTPUT`), nên Judge không nhận đề không chấm được, nhưng yêu cầu đó thất bại. Chỉ ghi luật trong prompt là không đủ.
+- **Checker do AI viết hoạt động tốt ở phần đo được:**
+  - 4/4 checker chấp nhận output reference trên mọi test và từ chối sạch bản rỗng, bản cắt và bản đổi token.
+  - Ở 2/4 đề, lời giải đúng độc lập in đáp án khác reference: so token sẽ chấm `WA`, checker chấm đúng.
+  - Đề duy nhất không đủ 4 điều kiện (2-SAT) là vì lời giải "đúng" độc lập bị crash ở tier 4, không phải lỗi checker.
+- **Đề số thực:** cả 3 yêu cầu `float`, model đều chọn `exact` (in số nguyên/phân số mod, hoặc làm tròn cố định). Chưa đo được `float`.
+- **Nhánh C:**
+  - 1 đề hỏng `samples_match` (`binary-search-1400`), cùng kiểu lỗi tự nhiên đã gặp ở R7 (1/10).
+  - Thiếu 4 đề do chạm trần, nên đây là bằng chứng yếu. Theo protocol vẫn tính là không đạt.
+
+**Đã làm theo quyết định chốt trước** (C không đạt thì gỡ quy tắc khỏi prompt):
+
+- Request không có `output_kinds`: prompt và schema gửi model giống hệt bản đã đánh giá ở R7 (kiểm bằng test).
+- Request có `output_kinds`:
+  - quy tắc chỉ được thêm vào khi đó;
+  - `output_kind` trong schema gửi model bị giới hạn đúng các loại được phép (structured output), nên lỗi "khai loại không được phép" của nhánh A không thể xảy ra nữa.
+- `any_valid` và `float` chưa dùng. Hợp đồng 0.6.0 giữ các trường (chỉ thêm); bộ đánh giá checker và bộ thử DMOJ giữ lại.
+
+**Hướng tiếp (chưa làm, cần duyệt chi phí):** R9b chốt protocol mới, đo lại cả 3 nhánh với schema giới hạn loại.
+- Cho nhánh B nhiều đề hơn để có ≥ 5 đề `any_valid`, ví dụ 15 yêu cầu chỉ thuộc các dạng mà model đã khai `any_valid`.
+- Cách sửa này cũng chặn trường hợp model khai `float` ở request chỉ cho `exact`.
+
 ## Tổng chi phí
 
 - 14/12: R2 0,23 + R3 0,53 + R7 0,63 + R8 1,14 = 2,53 USD.
-- 15/12: R8b 2,31 USD (trần 3).
-- Tổng: **4,84 USD**.
+- 15/12: R8b 2,31 USD (trần 3), R9 2,61 USD (trần 2,5).
+- Tổng: **7,45 USD**.

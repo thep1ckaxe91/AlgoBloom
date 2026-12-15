@@ -91,13 +91,14 @@ paths:
         fixed after one call, no other check broken.
 
         Output kinds (contract 0.6.0, protocol R9). Optional request `output_kinds` lists what the
-        Judge can grade; absent means `["exact"]`, and then a problem with several correct outputs
-        must make its output unique. A response `output_kind` outside that list is invalid model
-        output (502). Absent `output_kind` means `exact`: compare tokens with the reference output.
+        Judge can grade; absent means `["exact"]` and nothing changes (same prompt as before). A
+        response `output_kind` outside that list is invalid model output (502). Absent `output_kind`
+        means `exact`: compare tokens with the reference output.
         - `float`: `float_precision` p; accept absolute or relative error 10^-p (DMOJ `floats`).
         - `any_valid`: `checker_code`, Python 3, run as `checker.py <input> <output> <answer>`
           (output = contestant, answer = reference); exit 0 accept, 1 reject, 3 checker error
           (DMOJ `bridged` checker, `type: testlib`). Send `any_valid` only once the Judge loads it.
+        R9 (15/12) was inconclusive for `any_valid` (4 problems) and saw no `float`: not used yet.
       operationId: generateProblem
       parameters:
         - $ref: '#/components/parameters/RequestId'

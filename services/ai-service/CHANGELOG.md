@@ -14,7 +14,9 @@ Protocol and results: `docs/long/research/04-protocol-r9.md`.
 - Added optional `output_kind`, `float_precision` (only with `float`) and `checker_code` (only with
   `any_valid`, Python 3, testlib argument order) to the `generate-problem` response. A kind the
   request did not list is `INVALID_MODEL_OUTPUT`.
-- The generate prompt asks for a unique output when only `exact` is allowed.
+- The rules for these kinds are added to the generate prompt only when the request allows `float`
+  or `any_valid`; without `output_kinds` the prompt and the output schema the model sees are the
+  ones evaluated in R7. R9 did not pass, so `any_valid` and `float` are not used yet.
 
 ## 0.5.0 (2026-12-14)
 
