@@ -30,7 +30,7 @@ from app.agents import AdversarialSolver, ProblemGenerator
 from app.config import Settings
 from app.llm_client import RetryPolicy
 from app.main import _default_llm
-from evaluation import checks, programs, sandbox, scoring
+from evaluation import checks, outputs, programs, sandbox, scoring
 from evaluation.run import _error, git_state
 
 HERE = Path(__file__).resolve().parent
@@ -54,8 +54,13 @@ def load_problems() -> list[tuple[str, dict, dict]]:
 
 # ---------- R2: adversarial solutions ----------
 
+def _verdict(verdict: outputs.Verdict) -> str:
+    """OK, WA, or CF when the problem's checker itself failed."""
+    return "CF" if verdict.failure else ("OK" if verdict.accepted else "WA")
+
+
 def run_programs(problem: dict, request: dict, solutions: list[dict]) -> list[dict]:
-    """Samples, then the generated tests (4 tiers x seeds 1, 2) compared with the reference."""
+    """Samples, then the generated tests (4 tiers x seeds 1, 2), graded by the problem's output_kind."""
     limit = request["time_limit_ms"]
     tiers = sorted(problem["subtask_tiers"], key=lambda t: t["tier"])
     with tempfile.TemporaryDirectory() as tmp:
@@ -64,6 +69,7 @@ def run_programs(problem: dict, request: dict, solutions: list[dict]) -> list[di
         gen.write_text(problem["generator_code"], encoding="utf-8")
         gen.chmod(0o644)
         ref = runner.compile(problem["reference_solution_cpp"], "reference")
+        grader = outputs.Grader(problem, runner)
         tests = []
         for tier in tiers:
             for seed in checks.SEEDS:
@@ -82,14 +88,15 @@ def run_programs(problem: dict, request: dict, solutions: list[dict]) -> list[di
             res["compiles"] = True
             samples = []
             for case in problem["sample_cases"]:
-                run = runner.run([binary], case["input"].encode(), checks.SAMPLE_LIMIT_MS)
-                samples.append(run.status == "OK" and programs.same_tokens(run.stdout, case["output"].encode()))
+                given = case["input"].encode()
+                run = runner.run([binary], given, checks.SAMPLE_LIMIT_MS)
+                samples.append(run.status == "OK" and grader.check(given, run.stdout, case["output"].encode()).accepted)
             res["passes_samples"] = all(samples)
             outcomes = []
             for t in tests:
                 run = runner.run([binary], t["input"], limit)
-                status = run.status if run.status != "OK" else (
-                    "OK" if programs.same_tokens(run.stdout, t["expected"]) else "WA")
+                status = run.status if run.status != "OK" else _verdict(grader.check(t["input"], run.stdout,
+                                                                                     t["expected"]))
                 outcomes.append({"tier": t["tier"], "seed": t["seed"], "status": status, "time_ms": run.time_ms})
             res["tests"] = outcomes
             res["killed"] = any(o["status"] != "OK" for o in outcomes)
@@ -168,7 +175,7 @@ def inject(problem: dict, request: dict, fault: str) -> dict:
 
 def failing(result: dict) -> list[dict[str, str]]:
     notes = result.get("notes", {})
-    return [{"check": c, "note": notes.get(c, "failed")} for c in checks.CHECKS if not result.get(c)]
+    return [{"check": c, "note": notes.get(c, "failed")} for c in checks.applicable(result) if not result.get(c)]
 
 
 async def revise(llm, settings: Settings, out: Path) -> dict:
@@ -238,7 +245,7 @@ def _requests(path: Path) -> list[tuple[str, dict]]:
 
 
 def _passes(result: dict) -> bool:
-    return all(result.get(c) for c in checks.CHECKS)
+    return all(result.get(c) for c in checks.applicable(result))
 
 
 async def extreme(llm, settings: Settings, out: Path) -> dict:
@@ -255,7 +262,7 @@ async def extreme(llm, settings: Settings, out: Path) -> dict:
             try:
                 problem = await generator.run(request)
                 result = await asyncio.to_thread(checks.check_problem, problem, request, sandbox.DockerRunner)
-                rec |= {"checks": {c: result[c] for c in checks.CHECKS}, "notes": result.get("notes", {}),
+                rec |= {"checks": {c: result[c] for c in checks.applicable(result)}, "notes": result.get("notes", {}),
                         "passes_checks": _passes(result), "problem": problem}
                 if rec["passes_checks"]:
                     answer = await adversary.run(problem, request["time_limit_ms"])
