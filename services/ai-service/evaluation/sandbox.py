@@ -167,6 +167,76 @@ class DockerRunner:
         return programs.parse_report(err, time_limit_ms, out) if "REPORT " in err else programs.RunResult("RE", 0, 0, b"")
 
 
+# Runs many short jobs in one container (R10: thousands of checker runs). Each job still goes through
+# the launcher with its own limits; the driver is ours, the jobs are model-written. Jobs share the
+# container, so a job could in principle tamper with the driver's output: acceptable for research on
+# non-adversarial model code, never for the Judge.
+_DRIVER = r"""
+import base64, json, subprocess, sys
+jobs = json.load(sys.stdin)
+for job in jobs:
+    with open(job["stdin"], "rb") as given:
+        try:
+            p = subprocess.run(["algobloom-launch", *job["launch"], "-", *job["cmd"]], stdin=given,
+                               capture_output=True, timeout=job["wall_s"])
+            rec = {"o": base64.b64encode(p.stdout[:job["cap"] + 1]).decode(), "e": p.stderr[-4000:].decode("utf-8", "replace"), "k": False}
+        except subprocess.TimeoutExpired:
+            rec = {"o": "", "e": "", "k": True}
+    sys.stdout.write(json.dumps(rec) + "\n")
+    sys.stdout.flush()
+"""
+BATCH_SIZE = 300
+BATCH_OUTPUT_CAP = 1 << 20  # per job; small-N outputs only
+
+
+def run_many(runner: "DockerRunner", jobs: list[tuple[list[str], bytes, int]]) -> list[programs.RunResult]:
+    """Run (cmd, stdin, time limit) jobs in batches, one container per batch; same results as runner.run."""
+    import base64
+    import json
+
+    driver = runner.workdir / "_driver.py"
+    driver.write_text(_DRIVER, encoding="utf-8")
+    driver.chmod(0o644)
+    results: list[programs.RunResult] = []
+    for start in range(0, len(jobs), BATCH_SIZE):
+        chunk = jobs[start:start + BATCH_SIZE]
+        specs = []
+        for i, (cmd, stdin, limit) in enumerate(chunk):
+            limit = min(limit, programs.MAX_TIME_LIMIT_MS)
+            given = runner.workdir / f"_job{start + i}.in"
+            given.write_bytes(stdin)
+            given.chmod(0o644)
+            specs.append({"cmd": cmd, "stdin": runner.path(given), "launch": programs.launcher_args(limit),
+                          "wall_s": limit / 1000 + 5, "cap": BATCH_OUTPUT_CAP, "limit": limit})
+        cname = f"algobloom-eval-{uuid.uuid4().hex[:12]}"
+        args = [*_base_args(cname, runner.workdir, writable=False), "python", "-I", runner.path(driver)]
+        budget = sum(s["wall_s"] for s in specs) + STARTUP_ALLOWANCE_S
+        out, err, _, code = _execute(args, cname, json.dumps(specs).encode(), budget,
+                                          len(specs) * (BATCH_OUTPUT_CAP * 2 + 8192))
+        if _daemon_failed(code, err):
+            raise SandboxError(f"docker failed to run a batch: {err[-300:]}")
+        lines = out.decode("utf-8", "replace").splitlines()
+        for i, spec in enumerate(specs):
+            limit = spec["limit"]
+            if i >= len(lines):  # the batch stopped early: count the rest as time-outs
+                results.append(programs.RunResult("TLE", limit + 1, 0, b""))
+                continue
+            rec = json.loads(lines[i])
+            if rec["k"]:
+                results.append(programs.RunResult("TLE", limit + 1, 0, b""))
+                continue
+            stdout = base64.b64decode(rec["o"])
+            if len(stdout) > BATCH_OUTPUT_CAP:
+                results.append(programs.RunResult("RE", 0, 0, b""))
+            elif "REPORT " in rec["e"]:
+                results.append(programs.parse_report(rec["e"], limit, stdout))
+            else:
+                results.append(programs.RunResult("RE", 0, 0, b""))
+        for i in range(len(chunk)):
+            (runner.workdir / f"_job{start + i}.in").unlink(missing_ok=True)
+    return results
+
+
 class LocalRunner:
     """Same interface on this machine, no isolation: only for team-written code and the mock fixture."""
 
