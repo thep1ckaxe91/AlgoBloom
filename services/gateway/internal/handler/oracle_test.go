@@ -1,0 +1,128 @@
+package handler_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/handler"
+	gwredis "github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/redis"
+	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/repo"
+	"github.com/thep1ckaxe91/AlgoBloom/services/gateway/internal/service"
+)
+
+func (m *memoryOrchStore) MergeJobPayload(_ context.Context, jobID string, patch map[string]any) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.payloads == nil {
+		m.payloads = map[string]map[string]any{}
+	}
+	if m.payloads[jobID] == nil {
+		m.payloads[jobID] = map[string]any{}
+	}
+	// Round-trip through JSON like the JSONB column does.
+	raw, err := json.Marshal(patch)
+	if err != nil {
+		return err
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		return err
+	}
+	for k, v := range decoded {
+		m.payloads[jobID][k] = v
+	}
+	return nil
+}
+
+func (m *memoryOrchStore) GetJobPayload(_ context.Context, jobID string) (map[string]any, error) {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if _, ok := m.jobs[jobID]; !ok {
+		return nil, repo.ErrNotFound
+	}
+	out := map[string]any{}
+	for k, v := range m.payloads[jobID] {
+		out[k] = v
+	}
+	return out, nil
+}
+
+func (e *orchTestEnv) serveTestOracle(w http.ResponseWriter, r *http.Request) {
+	e.aiOracleCnt.Add(1)
+	var req service.AITestOracleRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Problem.StatementMD == "" {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		return
+	}
+	if code := e.aiOracleStatus.Load(); code != 0 {
+		w.WriteHeader(int(code))
+		return
+	}
+	handler.WriteJSON(w, http.StatusOK, service.AITestOracleResponse{
+		ValidatorPy:  "import sys\nsys.exit(0)\n",
+		SmallMaxN:    8,
+		Approach:     "try every subset",
+		BruteCPP:     "#include <iostream>\nint main(){return 0;}\n",
+		OutputKind:   "exact",
+		ModelVersion: "mock-oracle",
+	})
+}
+
+// generateAndReadVerifyJob posts a generate request, waits for the background job and returns the verify job.
+func generateAndReadVerifyJob(t *testing.T, env *orchTestEnv) (string, gwredis.VerifyJobMessage) {
+	t.Helper()
+	rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+		"tags": []string{"dp"}, "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256,
+	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+	var accepted service.AcceptedJobResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &accepted)
+	env.orch.WaitBackgroundJobs()
+
+	entries, err := env.redisClient.XRange(context.Background(), gwredis.StreamVerifyJobs, "-", "+").Result()
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("expected a verify_jobs entry, got %d (%v)", len(entries), err)
+	}
+	var msg gwredis.VerifyJobMessage
+	if err := json.Unmarshal([]byte(entries[len(entries)-1].Values[gwredis.PayloadField].(string)), &msg); err != nil {
+		t.Fatalf("decode verify job: %v", err)
+	}
+	return accepted.JobID, msg
+}
+
+func TestOracleDisabledByDefault(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	_, msg := generateAndReadVerifyJob(t, env)
+	if msg.Oracle != nil || env.aiOracleCnt.Load() != 0 {
+		t.Fatalf("oracle must stay off unless enabled: oracle=%v calls=%d", msg.Oracle, env.aiOracleCnt.Load())
+	}
+}
+
+func TestOracleAttachedToVerifyJob(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithOracle(true, 2*time.Second)
+	jobID, msg := generateAndReadVerifyJob(t, env)
+	if env.aiOracleCnt.Load() != 1 || msg.Oracle == nil || msg.Oracle.OutputKind != "exact" ||
+		msg.Oracle.SmallMaxN != 8 || msg.Oracle.BruteCPP == "" || msg.Attempt != 0 {
+		t.Fatalf("expected oracle in verify job: %+v", msg)
+	}
+	payload, err := env.store.GetJobPayload(context.Background(), jobID)
+	if err != nil || payload["oracle"] == nil || payload["ai_request"] == nil {
+		t.Fatalf("expected oracle and ai_request kept in job payload: %v %v", payload, err)
+	}
+}
+
+func TestOracleFailureDoesNotBlockGeneration(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithOracle(true, 2*time.Second)
+	env.aiOracleStatus.Store(http.StatusBadGateway)
+	jobID, msg := generateAndReadVerifyJob(t, env)
+	if env.aiOracleCnt.Load() != 1 || msg.Oracle != nil || msg.JobID != jobID {
+		t.Fatalf("a failed oracle call must still publish the verify job without oracle: %+v", msg)
+	}
+}

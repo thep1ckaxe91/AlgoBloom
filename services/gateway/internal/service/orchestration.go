@@ -220,13 +220,14 @@ func (o *Orchestrator) runGenerateProblemBackground(
 		genTimeout = DefaultAIGenerateTimeout
 	}
 	aiCtx, aiCancel := context.WithTimeout(WithRequestID(bgCtx, reqID), genTimeout)
-	generated, err := o.aiClient.GenerateProblem(aiCtx, AIGenerateProblemRequest{
+	aiReq := AIGenerateProblemRequest{
 		Tags:                   uniqueSlugs,
 		Difficulty:             input.Difficulty,
 		TimeLimitMS:            input.TimeLimitMS,
 		MemoryLimitMB:          input.MemoryLimitMB,
 		StudentWeaknessContext: weaknessCtx,
-	})
+	}
+	generated, err := o.aiClient.GenerateProblem(aiCtx, aiReq)
 	if err != nil {
 		errCode, errMsg := classifyAIGenerateError(bgCtx, aiCtx, err)
 		aiCancel()
@@ -278,10 +279,16 @@ func (o *Orchestrator) runGenerateProblemBackground(
 		})
 	}
 
+	oracle := o.fetchOracle(bgCtx, reqID, jobID, generated)
+	if o.oracle.enabled {
+		o.rememberForVerify(jobID, aiReq, oracle)
+	}
+
 	pubCtx, pubCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	_, err = o.broker.PublishVerifyJob(pubCtx, gwredis.VerifyJobMessage{
 		JobID:                jobID,
 		ProblemID:            problemID,
+		Oracle:               oracle,
 		GeneratorCode:        generated.GeneratorCode,
 		ReferenceSolutionCPP: generated.ReferenceSolutionCPP,
 		TimeLimitMS:          input.TimeLimitMS,

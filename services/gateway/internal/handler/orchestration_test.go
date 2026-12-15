@@ -33,6 +33,7 @@ type memoryOrchStore struct {
 	jobs            map[string]*repo.Job
 	aiCache         map[string]repo.AICacheEntry
 	aiCacheInsertOp atomic.Int32
+	payloads        map[string]map[string]any
 }
 
 func newMemoryOrchStore(base *memoryQueryStore) *memoryOrchStore {
@@ -376,6 +377,8 @@ type orchTestEnv struct {
 	lastRequestID  atomic.Value
 	lastGenReq     atomic.Value
 	lastAnalyzeReq atomic.Value
+	aiOracleCnt    atomic.Int32
+	aiOracleStatus atomic.Int32
 }
 
 type aiCustomHTTPResp struct {
@@ -540,6 +543,8 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 				ReferenceSolutionCPP: "#include <iostream>\nint main(){return 0;}\n",
 				ModelVersion:         "gemini-3.8-flash",
 			})
+		case "/internal/ai/test-oracle":
+			env.serveTestOracle(w, r)
 		case "/internal/ai/analyze-complexity":
 			var anReq service.AIAnalyzeComplexityRequest
 			if err := json.NewDecoder(r.Body).Decode(&anReq); err == nil {

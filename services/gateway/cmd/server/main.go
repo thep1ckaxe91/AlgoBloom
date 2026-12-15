@@ -54,6 +54,8 @@ func main() {
 	maxConcurrentGenerations := envIntOrDefault("AI_MAX_CONCURRENT_GENERATIONS", service.DefaultMaxConcurrentGenerations)
 	mockAI := envBoolOrDefault("MOCK_AI", true)
 	bypassAICache := envBoolOrDefault("AI_CACHE_BYPASS", false)
+	oracleEnabled := envBoolOrDefault("AI_ORACLE_ENABLED", false)
+	oracleTimeout := time.Duration(envIntOrDefault("AI_ORACLE_TIMEOUT_SECONDS", 180)) * time.Second
 	consumerName := envOrDefault("REDIS_CONSUMER_NAME", "gateway-1")
 
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -103,7 +105,8 @@ func main() {
 		WithAITimeouts(aiGenerateTimeout, aiAnalyzeTimeout).
 		WithMaxConcurrentGenerations(maxConcurrentGenerations).
 		WithAllowMockAICache(mockAI).
-		WithBypassAICache(bypassAICache)
+		WithBypassAICache(bypassAICache).
+		WithOracle(oracleEnabled, oracleTimeout)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
 	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
 
