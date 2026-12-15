@@ -92,10 +92,11 @@ class ProblemGenerator(Agent):
         return await self._ask(request, prompts.generate_user(request))
 
     async def revise(
-        self, request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]]
+        self, request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]],
+        hints: list[dict[str, str]] | None = None,
     ) -> dict[str, Any]:
         """One more attempt after the sandbox checks failed; same output rules as run()."""
-        return await self._ask(request, prompts.revise_user(request, previous, failures))
+        return await self._ask(request, prompts.revise_user(request, previous, failures, hints))
 
     async def _ask(self, request: dict[str, Any], user: str) -> dict[str, Any]:
         kinds = _allowed_kinds(request)

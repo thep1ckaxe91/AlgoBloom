@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AlgoBloom AI Pedagogical Service (internal)
-  version: 0.6.0
+  version: 0.7.0
   summary: Internal contract between Core Gateway and the AI Service.
   description: |
     Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
@@ -89,6 +89,9 @@ paths:
         one model call and returns a corrected problem under the same rules. `attempt` is 1 or 2;
         the caller keeps the count and stops after 2. Live result (14/12): 30/30 injected faults
         fixed after one call, no other check broken.
+        Optional `revision.hints` (contract 0.7.0, protocol R11): up to 2 earlier failures with the
+        same failure code and the fix that worked, from the caller's case store. Without it the
+        revision prompt is unchanged. Whether hints help is measured in R11 before the Gateway uses it.
 
         Output kinds (contract 0.6.0, protocol R9). Optional request `output_kinds` lists what the
         Judge can grade; absent means `["exact"]` and nothing changes (same prompt as before). A

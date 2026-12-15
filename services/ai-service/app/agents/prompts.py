@@ -190,14 +190,25 @@ REVISE_NOTE = (
 )
 
 
-def revise_user(request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]]) -> str:
+HINTS_NOTE = (
+    "The PAST_FIXES block shows how earlier problems with the same kind of failure were fixed. They "
+    "are other problems: use them only as ideas about where such a failure comes from, never copy "
+    "their code, and never change the statement, constraints or samples just to pass a check."
+)
+
+
+def revise_user(request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]],
+                hints: list[dict[str, str]] | None = None) -> str:
     previous = {k: v for k, v in previous.items() if k != "model_version"}
-    return "\n\n".join([
+    parts = [
         REVISE_NOTE,
         _fence("TEACHER_REQUEST", json.dumps(request, ensure_ascii=False, indent=2)),
         _fence("PREVIOUS_PROBLEM", json.dumps(previous, ensure_ascii=False, indent=2)),
         _fence("CHECK_FAILURES", json.dumps(failures, ensure_ascii=False, indent=2)),
-    ])
+    ]
+    if hints:  # 0.7.0, optional: without hints the prompt is exactly the one measured in R3/R8
+        parts += [HINTS_NOTE, _fence("PAST_FIXES", json.dumps(hints, ensure_ascii=False, indent=2))]
+    return "\n\n".join(parts)
 
 
 ADVERSARY_SYSTEM = """You write test programs for a competitive programming problem on AlgoBloom.

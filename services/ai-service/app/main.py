@@ -29,7 +29,7 @@ from app.llm_client.openrouter import OpenRouterClient
 log = logging.getLogger("algobloom.ai")
 
 # Must equal info.version in openapi.yaml (checked by tests/test_contract.py).
-CONTRACT_VERSION = "0.6.0"
+CONTRACT_VERSION = "0.7.0"
 
 
 def _default_llm(settings: Settings) -> LLMClient:

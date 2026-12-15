@@ -4,6 +4,15 @@ Contract: `openapi.yaml` (`info.version`) and `schemas/*.schema.json`. Only cons
 Rules: [docs/long/t15/02-lifecycle-va-versioning.md](../../docs/long/t15/02-lifecycle-va-versioning.md), section 2.
 Minor = additive, Gateway needs no change. Major = breaking, needs a migration plan.
 
+## 0.7.0 (2026-12-15)
+
+Additive. Gateway needs no change: without `revision.hints` the revision prompt is the one
+measured in R3 and R8.
+
+- Added optional `revision.hints` to the `generate-problem` request: up to 2 objects
+  `{code, failure, fix}` (an earlier failure with the same failure code and how it was fixed),
+  shown to the model as data after the failed checks. Protocol: `docs/long/research/08-protocol-r11.md`.
+
 ## 0.6.0 (2026-12-15)
 
 Additive. Gateway needs no change: without `output_kinds` every problem stays `exact`, as before.

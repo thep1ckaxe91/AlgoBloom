@@ -113,3 +113,36 @@ def test_model_sees_kind_fields_only_when_allowed():
     assert "output_kind" not in first[0]["properties"]
     assert [v["properties"]["output_kind"]["enum"] for v in second[:2]] == [["exact"], ["float"]]
     assert "output_kind" not in llm.requests[0].system and "float_precision" in llm.requests[1].system
+
+
+# ---------------------------------------------------------------- 0.7.0 revision hints
+
+
+def test_revise_prompt_unchanged_without_hints():
+    from app.agents import prompts
+
+    req, prev, fails = {"tags": ["dp"]}, {"title": "T", "model_version": "m"}, [{"check": "samples_match", "note": "x"}]
+    import re
+
+    def same(text: str) -> str:  # fences carry a random id per call
+        return re.sub(r"[0-9a-f]{12,}", "ID", text)
+
+    plain = same(prompts.revise_user(req, prev, fails))
+    assert same(prompts.revise_user(req, prev, fails, None)) == plain
+    assert same(prompts.revise_user(req, prev, fails, [])) == plain
+    assert "PAST_FIXES" not in plain
+    hinted = same(prompts.revise_user(req, prev, fails, [{"code": "SAMPLE_MISMATCH", "failure": "f", "fix": "d"}]))
+    assert hinted.startswith(plain) and "PAST_FIXES" in hinted and prompts.HINTS_NOTE in hinted
+
+
+def test_request_schema_accepts_hints_and_limits_them():
+    from app import schemas
+
+    base = {"tags": ["dp"], "difficulty": "medium", "time_limit_ms": 1000, "memory_limit_mb": 256}
+    hint = {"code": "ORACLE_MISMATCH", "failure": "small test differs", "fix": "- a\n+ b"}
+    rev = {"attempt": 1, "previous_problem": {}, "failures": [{"check": "samples_match", "note": "x"}]}
+    fields = lambda body: {d.field for d in schemas.validate(schemas.GENERATE_REQUEST, body)}  # noqa: E731
+    ok = fields(base | {"revision": rev | {"hints": [hint]}})
+    assert not any(f.startswith("revision") for f in ok)
+    assert any(f.startswith("revision") for f in fields(base | {"revision": rev | {"hints": [hint] * 3}}))
+    assert any(f.startswith("revision") for f in fields(base | {"revision": rev | {"hints": [hint | {"code": "x"}]}}))

@@ -76,7 +76,7 @@ async def generate_problem(request: Request) -> JSONResponse:
         if details := schemas.validate(schemas.GENERATE_RESPONSE, previous):
             details = [ErrorDetail(f"revision.previous_problem.{d.field}", d.reason) for d in details]
             raise AIServiceError(AIErrorCode.VALIDATION_ERROR, "Request body failed schema validation.", details)
-        return JSONResponse(await generator.revise(body, previous, revision["failures"]))
+        return JSONResponse(await generator.revise(body, previous, revision["failures"], revision.get("hints")))
 
 
 @router.post("/analyze-complexity")
