@@ -1,0 +1,63 @@
+# Bàn giao: chấm đề nhiều đáp án (output kinds, hợp đồng AI 0.6.0)
+
+Phần AI Service đã xong. Phần Judge (Nam) và Gateway (Khánh) dưới đây chỉ để tham khảo; tuỳ hai người quyết định.
+
+## Vì sao cần
+
+- Judge so token với output của reference (DMOJ `standard`).
+- Đề "in một phương án hợp lệ bất kỳ" (2-SAT, đường đi, xây dựng) hoặc đáp án số thực chấm `WA` cho học sinh làm đúng. Ví dụ thật: đề 2-SAT ở R8b.
+
+## AI Service trả gì (0.6.0, chỉ thêm)
+
+| Trường | Khi nào | Ý nghĩa |
+|---|---|---|
+| request `output_kinds` | tuỳ chọn, mặc định `["exact"]` | Loại mà Judge chấm được. Chỉ có `exact` thì model phải ép output duy nhất |
+| response `output_kind` | tuỳ chọn, vắng = `exact` | `exact`, `float` hoặc `any_valid` |
+| `float_precision` | chỉ khi `float` | Chấp nhận sai số tuyệt đối hoặc tương đối 10^-p |
+| `checker_code` | chỉ khi `any_valid` | Python 3: `checker.py <input> <output> <answer>` (output = học sinh, answer = output reference); thoát 0 = đúng, 1 = sai, 3 = lỗi checker |
+
+AI Service không bao giờ trả loại nằm ngoài `output_kinds` của request (nếu có thì đó là `502 INVALID_MODEL_OUTPUT`).
+
+## Judge (tham khảo cho Nam)
+
+Đã thử trên image Judge (DMOJ `1245dc4`), không gọi model: `services/ai-service/evaluation/results/2026-12-15-dmoj-checker-probe/` (`sh run.sh`).
+
+`init.yml` theo `output_kind`:
+
+```yaml
+# any_valid: checker.py nằm trong thư mục đề, cạnh init.yml (không nằm trong data.zip)
+checker:
+  name: bridged
+  args:
+    files: checker.py
+    lang: PY3
+    type: testlib
+
+# float
+checker:
+  name: floats
+  args:
+    precision: 6   # = float_precision
+
+# exact: không thêm gì (standard)
+```
+
+- Kết quả thử:
+  - đáp án hợp lệ khác reference: AC;
+  - đáp án sai: WA;
+  - checker thoát mã 3: `InternalError`, không có verdict;
+  - `floats`: lệch 1e-8 thì AC, lệch 0.1 thì WA.
+- Checker chạy trong cptbox. Giới hạn mặc định là `generator_time_limit` 20 s và 512 MB; có thể đặt `time_limit` trong `args`. `judge.yml` đã có `python3`, nên executor `PY3` có sẵn.
+- `runner.BuildInitYAML` cần thêm khối `checker`. `verify_jobs` cần nhận `output_kind`, `float_precision`, `checker_code`.
+- Bước tự kiểm reference đã chạy qua `init.yml`, nên checker cũng được kiểm "chấp nhận reference" trên mọi test mà không tốn thêm gì.
+- `InternalError` không in dòng `Test case`. `ParseDMOJOutput` đang fail closed, nên nên báo lỗi hệ thống (không phải `WA`) và chuyển đề sang duyệt tay.
+
+## Gateway (tham khảo cho Khánh)
+
+- Bảng đề lưu `output_kind` (mặc định `exact`), `float_precision` và `checker_code`. `checker_code` ẩn với học sinh, giống `reference_solution_cpp`.
+- Chuyển ba trường này sang `verify_jobs`.
+- Chỉ gửi `output_kinds: ["exact","float","any_valid"]` khi Judge đã nạp checker. Trước đó không gửi, để mọi đề vẫn là `exact`.
+
+## Kết quả đo
+
+Xem `03-ket-qua-bo-sung.md`, mục R9.
