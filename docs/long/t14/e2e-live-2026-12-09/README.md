@@ -12,7 +12,6 @@ Kiểm thử end-to-end trên trình duyệt: Go Gateway `:8000` + PostgreSQL 16
 | Trình duyệt | Chromium headless (Playwright qua CDP), 1440×900 |
 | Tài khoản | `teacher.e2e@example.test`, `student.e2e@example.test` (tạo mới qua UI) |
 | Code nộp | Do nhóm viết (`code/`), không có code học sinh thật |
-| Chi phí | 0.101 USD (2 generate + 1 analyze), trần 1 USD (`logs/spend.log`) |
 
 ## Kết quả
 
@@ -48,6 +47,6 @@ Kiểm thử end-to-end trên trình duyệt: Go Gateway `:8000` + PostgreSQL 16
 
 - `screenshots/`: 31 ảnh theo thứ tự bước.
 - `logs/network.jsonl`: mọi request trình duyệt → Gateway (method, path, status, `X-Request-ID`, CORS).
-- `logs/timing.jsonl`, `logs/spend.log`, `logs/browser-console.jsonl`, `logs/docker-compose.log` (đã che key).
+- `logs/timing.jsonl`, `logs/browser-console.jsonl`, `logs/docker-compose.log` (đã che key).
 - `code/`: 3 bài nộp.
 - `scripts/stack.sh`: dựng stack và canh trần chi phí (`OPENROUTER_API_KEY` lấy từ môi trường). `scripts/drive.mjs`: driver trình duyệt (log + ảnh từng bước).

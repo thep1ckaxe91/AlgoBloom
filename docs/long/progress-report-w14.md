@@ -61,6 +61,6 @@ Trong luồng demo nhóm: học sinh nộp bài `O(N^2)` bị TLE → bấm gợ
 ## 5. Nếu bị hỏi
 
 - *Có train hay fine-tune không?* Không. Chất lượng đến từ prompt, schema, bộ lọc, lần gọi kiểm duyệt và vòng đánh giá có số đo.
-- *Lần chạy live đi qua đâu?* Cùng model `gemini-3.8-flash`; Gemini Free Tier trả 403/429/503 hôm 30/11 nên các lần chạy 3.8 đi qua OpenRouter (trả phí, khoảng 2,5 USD). Repo ghi rõ ở `evaluation/results/README.md`.
+- *Lần chạy live đi qua đâu?* Cùng model `gemini-3.8-flash`; Gemini Free Tier trả 403/429/503 hôm 30/11 nên các lần chạy 3.8 đi qua OpenRouter (trả phí). Repo ghi rõ ở `evaluation/results/README.md`.
 - *27 bài có đủ không?* Không đủ để khẳng định tỉ lệ cao: 27/27 chỉ cho cận dưới khoảng 87,5% (Wilson 95%). Kết quả dùng để so với baseline, không để quảng cáo độ chính xác.
 - *Vì sao analyze đồng bộ mà vẫn 45 s?* Có kiểm duyệt gợi ý thì mỗi lần analyze là 2–4 lần gọi model; Gateway có `ai_cache` nên bài nộp trùng không gọi lại.

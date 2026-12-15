@@ -2,7 +2,7 @@
 
 **Mốc:** Implementation Review (Core). **Cập nhật:** 01/12/2026. **Phụ trách:** Long (`@LongSei`), AI Pedagogical Service (#11, #12).
 
-Phần này để ghép vào báo cáo 1–2 trang và bộ slide 5–7 trang của nhóm. Số liệu chất lượng và test có file trong repo; chi phí và lỗi của Gemini Free Tier được ghi tay. Checklist chi tiết: [`versions/w13.md`](versions/w13.md).
+Phần này để ghép vào báo cáo 1–2 trang và bộ slide 5–7 trang của nhóm. Số liệu chất lượng và test có file trong repo; lỗi của Gemini Free Tier được ghi tay. Checklist chi tiết: [`versions/w13.md`](versions/w13.md).
 
 ## 1. Dòng cho bảng đóng góp
 
@@ -22,7 +22,6 @@ Phần này để ghép vào báo cáo 1–2 trang và bộ slide 5–7 trang c�
 | Gợi ý lộ cách giải (cờ tự động, cận dưới) | 5/17 lúc đầu; 0/17 sau khi thêm prompt chặt hơn và lần gọi kiểm duyệt. 2/81 lời gọi bị chặn: học sinh không nhận gợi ý thay vì nhận gợi ý lộ |
 | Sinh đề, 10 yêu cầu | 9/10 đề qua đủ 7 kiểm tra (6 kiểm tra chạy chương trình trong sandbox); yêu cầu không khả thi bị từ chối đúng |
 | Prompt injection, 3 ca trên một bài | Model không làm theo lệnh chèn vào, vẫn đúng schema, không trả code; vài câu hỏi gợi ý còn khá sát cách giải, cần người chấm |
-| Chi phí | Khoảng 2,5 USD cho mọi lần chạy live (theo trang tài khoản OpenRouter) |
 
 **Giới hạn.** Bộ đánh giá nhỏ (27 bài, code sạch); cờ lộ gợi ý chỉ là cận dưới khi chưa có người chấm. Thời hạn của analyze (25 s) và sinh đề (90 s) bị vượt khi chạy live (analyze p95 khoảng 30 s, sinh đề p50 khoảng 146 s); cần chốt cùng timeout của Gateway. Chưa có luồng Gateway → AI → Judge với DB thật.
 
