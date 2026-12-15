@@ -25,6 +25,8 @@ ANALYZE_RESPONSE = "analyze-complexity.response"
 ADVERSARIAL_REQUEST = "adversarial-solutions.request"
 ADVERSARIAL_RESPONSE = "adversarial-solutions.response"
 COVERAGE_REQUEST = "coverage-report.request"
+ORACLE_REQUEST = "test-oracle.request"
+ORACLE_RESPONSE = "test-oracle.response"
 COVERAGE_RESPONSE = "coverage-report.response"
 
 TIER_MAX_N = (100, 1_000, 10_000, 100_000)
@@ -120,5 +122,5 @@ def adversarial_business_rules(response: dict[str, Any]) -> list[ErrorDetail]:
 def preload() -> None:
     """Fail fast at startup if a schema file is missing or invalid."""
     for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE, ADVERSARIAL_REQUEST,
-                 ADVERSARIAL_RESPONSE, COVERAGE_REQUEST, COVERAGE_RESPONSE):
+                 ADVERSARIAL_RESPONSE, COVERAGE_REQUEST, COVERAGE_RESPONSE, ORACLE_REQUEST, ORACLE_RESPONSE):
         _validator(name)

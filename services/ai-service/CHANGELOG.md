@@ -7,7 +7,11 @@ Minor = additive, Gateway needs no change. Major = breaking, needs a migration p
 ## 0.7.0 (2026-12-15)
 
 Additive. Gateway needs no change: without `revision.hints` the revision prompt is the one
-measured in R3 and R8.
+measured in R3 and R8, and the new endpoint is only called on purpose.
+
+- Added `POST /internal/ai/test-oracle`: an input validator and a brute force (or an output
+  validity check for `any_valid`) written from the statement alone, for the Judge to run during
+  verification. Protocol and result: `docs/long/research/07-protocol-r10.md` (R10 passed).
 
 - Added optional `revision.hints` to the `generate-problem` request: up to 2 objects
   `{code, failure, fix}` (an earlier failure with the same failure code and how it was fixed),

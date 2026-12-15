@@ -31,6 +31,8 @@ ADVERSARIAL_REQUEST = {
     "time_limit_ms": 2000,
 }
 
+ORACLE_REQUEST = {"problem": {k: v for k, v in ADVERSARIAL_REQUEST["problem"].items() if k != "target_complexity"}}
+
 ANALYZE_REQUEST = {
     "problem_title": "Longest Increasing Subsequence",
     "target_complexity": "O(N log N)",

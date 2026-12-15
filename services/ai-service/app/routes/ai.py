@@ -93,6 +93,13 @@ async def adversarial_solutions(request: Request) -> JSONResponse:
         return JSONResponse(await request.app.state.adversarial_solver.run(body["problem"], body["time_limit_ms"]))
 
 
+@router.post("/test-oracle")
+async def test_oracle(request: Request) -> JSONResponse:
+    async with request.app.state.limits.slot():
+        body = await _validated_body(request, schemas.ORACLE_REQUEST)
+        return JSONResponse(await request.app.state.test_oracle.run(body["problem"]))
+
+
 @router.post("/coverage-report")
 async def coverage_report(request: Request) -> JSONResponse:
     """No model call: counts the bank Gateway sends, so no concurrency slot or budget."""
