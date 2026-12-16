@@ -517,8 +517,8 @@ paths:
       summary: Generated problems waiting for a teacher decision (TEACHER only)
       description: |
         Problems in PENDING_REVIEW, oldest first, at most 100. A problem lands here when
-        PROBLEM_REVIEW_ENABLED is on and its verification passed with oracle flags or after a revision
-        (yellow tier). `result` holds only these fields of the generation job result: verified,
+        PROBLEM_REVIEW_ENABLED is on and its verification passed with oracle flags, after a revision,
+        or with the oracle on but no oracle check (oracle_status unusable, error or absent) (yellow tier). `result` holds only these fields of the generation job result: verified,
         tiers_passed, review_tier, problem_status, oracle_status, oracle_flags (code and the smallest
         failing test) and revisions (attempt, trigger, outcome, failures with check and note). Raw
         worker diagnostics (compiler or runtime output, sandbox paths) are never returned.

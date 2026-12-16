@@ -26,8 +26,8 @@ type ReviewDecisionResult struct {
 	Status    string `json:"status"`
 }
 
-// WithProblemReview sends yellow-tier problems (oracle flags, or fixed by a revision) to PENDING_REVIEW
-// instead of PUBLISHED when enabled. The review endpoints work either way.
+// WithProblemReview sends yellow-tier problems (oracle flags, no oracle check, or fixed by a revision)
+// to PENDING_REVIEW instead of PUBLISHED when enabled. The review endpoints work either way.
 func (o *Orchestrator) WithProblemReview(store ReviewStore, enabled bool) *Orchestrator {
 	o.review = reviewConfig{store: store, enabled: enabled}
 	return o
