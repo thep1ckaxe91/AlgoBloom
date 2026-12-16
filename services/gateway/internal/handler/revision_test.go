@@ -207,8 +207,9 @@ func TestRevisionOnSandboxFailureAndAttemptLimit(t *testing.T) {
 	code, msg := "REFERENCE_COMPILE_ERROR", "g++: error: expected ';'"
 	deliver(t, env, gwredis.VerifyResultMessage{JobID: jobID, ProblemID: first.ProblemID, Verified: false, ErrorCode: &code, ErrorMessage: &msg})
 	req, _ := env.lastGenReq.Load().(service.AIGenerateProblemRequest)
-	if req.Revision == nil || req.Revision.Failures[0].Check != "reference_compile_error" {
-		t.Fatalf("sandbox failure should be revised: %+v", req.Revision)
+	if req.Revision == nil || req.Revision.Failures[0].Check != "reference_compile_error" ||
+		req.Revision.Failures[0].Note != msg {
+		t.Fatalf("sandbox failure should be revised with the worker note: %+v", req.Revision)
 	}
 	jobs := verifyJobs(t, env)
 	deliver(t, env, mismatch(jobs[1]))
@@ -223,6 +224,12 @@ func TestRevisionOnSandboxFailureAndAttemptLimit(t *testing.T) {
 	}
 	if problemStatus(env, first.ProblemID) != "PUBLISHED" || env.aiGenerateCnt.Load() != 3 {
 		t.Fatalf("problem=%s generate calls=%d", problemStatus(env, first.ProblemID), env.aiGenerateCnt.Load())
+	}
+	// Raw worker diagnostics reach the AI Service only, never jobs.result.
+	revs, _ := json.Marshal(jobOf(t, env, jobID).Result["revisions"])
+	if strings.Contains(string(revs), "g++") || !strings.Contains(string(revs), "reference_compile_error") ||
+		!strings.Contains(string(revs), "brute force prints: 6") {
+		t.Fatalf("revisions should keep oracle evidence and drop sandbox notes: %s", revs)
 	}
 }
 

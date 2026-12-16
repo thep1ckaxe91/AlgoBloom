@@ -185,6 +185,21 @@ func revisionFailures(msg gwredis.VerifyResultMessage) ([]AIRevisionFailure, []s
 	return failures, codes
 }
 
+// persistedFailures is revision.failures as stored in jobs.result and shown in the review queue.
+// Oracle notes are small test data (input and outputs) and stay as evidence. Sandbox notes are raw
+// worker diagnostics (compiler or runtime stderr, sandbox paths, source lines) and are dropped.
+func persistedFailures(msg gwredis.VerifyResultMessage, failures []AIRevisionFailure) []map[string]string {
+	out := make([]map[string]string, 0, len(failures))
+	for _, f := range failures {
+		item := map[string]string{"check": f.Check}
+		if msg.Verified {
+			item["note"] = f.Note
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
 func clipRunes(s string, n int) string {
 	s = strings.ToValidUTF8(s, "?")
 	if utf8.RuneCountInString(s) <= n {
@@ -287,8 +302,8 @@ func (o *Orchestrator) startRevision(ctx context.Context, msg gwredis.VerifyResu
 func (o *Orchestrator) runRevision(bgCtx context.Context, prev gwredis.VerifyResultMessage, st *verifyState, attempt int) {
 	defer o.bgWG.Done()
 	failures, codes := revisionFailures(prev)
-	// failures keeps the evidence (smallest failing test) for the teacher after a successful fix.
-	record := map[string]any{"attempt": attempt, "trigger": codes, "failures": failures}
+	// The AI Service gets every note; jobs.result keeps only what a teacher may see (persistedFailures).
+	record := map[string]any{"attempt": attempt, "trigger": codes, "failures": persistedFailures(prev, failures)}
 
 	// On any failure before re-verification, the previous result stands (its problem files are untouched).
 	finish := func(outcome string, extra map[string]any) {
