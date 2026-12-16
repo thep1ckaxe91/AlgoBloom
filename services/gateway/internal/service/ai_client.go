@@ -82,6 +82,7 @@ type AIGenerateProblemRequest struct {
 	TimeLimitMS            int                       `json:"time_limit_ms"`
 	MemoryLimitMB          int                       `json:"memory_limit_mb"`
 	StudentWeaknessContext *AIStudentWeaknessContext `json:"student_weakness_context,omitempty"`
+	Revision               *AIRevision               `json:"revision,omitempty"`
 }
 
 // AIGenerateProblemResponse matches services/ai-service/schemas/generate-problem.response.schema.json.

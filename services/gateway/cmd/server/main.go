@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -56,6 +57,7 @@ func main() {
 	bypassAICache := envBoolOrDefault("AI_CACHE_BYPASS", false)
 	oracleEnabled := envBoolOrDefault("AI_ORACLE_ENABLED", false)
 	oracleTimeout := time.Duration(envIntOrDefault("AI_ORACLE_TIMEOUT_SECONDS", 180)) * time.Second
+	revisionMax := envIntInRangeOrDefault("AI_REVISION_MAX_ATTEMPTS", 0, 0, service.MaxRevisionAttempts)
 	consumerName := envOrDefault("REDIS_CONSUMER_NAME", "gateway-1")
 
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -106,7 +108,8 @@ func main() {
 		WithMaxConcurrentGenerations(maxConcurrentGenerations).
 		WithAllowMockAICache(mockAI).
 		WithBypassAICache(bypassAICache).
-		WithOracle(oracleEnabled, oracleTimeout)
+		WithOracle(oracleEnabled, oracleTimeout).
+		WithRevision(store, revisionMax)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
 	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
 
@@ -199,6 +202,27 @@ func envIntOrDefault(key string, fallback int) int {
 		log.Fatalf("[gateway] invalid positive integer for %s: %q", key, v)
 	}
 	return parsed
+}
+
+// envIntInRangeOrDefault accepts 0, unlike envIntOrDefault ("0" turns a feature off).
+func envIntInRangeOrDefault(key string, fallback, lo, hi int) int {
+	parsed, err := parseIntInRange(os.Getenv(key), fallback, lo, hi)
+	if err != nil {
+		log.Fatalf("[gateway] invalid %s: %v", key, err)
+	}
+	return parsed
+}
+
+func parseIntInRange(raw string, fallback, lo, hi int) (int, error) {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return fallback, nil
+	}
+	parsed, err := strconv.Atoi(v)
+	if err != nil || parsed < lo || parsed > hi {
+		return 0, fmt.Errorf("%q is not an integer in %d..%d", v, lo, hi)
+	}
+	return parsed, nil
 }
 
 func envBoolOrDefault(key string, fallback bool) bool {

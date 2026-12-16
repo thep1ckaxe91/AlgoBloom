@@ -34,6 +34,7 @@ type memoryOrchStore struct {
 	aiCache         map[string]repo.AICacheEntry
 	aiCacheInsertOp atomic.Int32
 	payloads        map[string]map[string]any
+	problemCode     map[string][2]string
 }
 
 func newMemoryOrchStore(base *memoryQueryStore) *memoryOrchStore {
