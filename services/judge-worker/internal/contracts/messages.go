@@ -41,8 +41,17 @@ type VerifyJobMessage struct {
 	EnqueuedAt           string               `json:"enqueued_at"`
 }
 
-// GetJobID returns the Redis Streams / Outbox correlation identifier for verify jobs.
+// GetJobID returns the Redis Streams / Outbox correlation identifier for verify jobs (logs, audit).
 func (m VerifyJobMessage) GetJobID() string { return m.JobID }
+
+// DedupKey is the broker's idempotency key: the job_id for the first verification, and
+// "<job_id>:attempt:<n>" for a re-verification after a revision, which reuses the job_id.
+func (m VerifyJobMessage) DedupKey() string {
+	if m.Attempt > 0 {
+		return fmt.Sprintf("%s:attempt:%d", m.JobID, m.Attempt)
+	}
+	return m.JobID
+}
 
 // SubtaskBenchmarkPayload matches verify_results.subtask_benchmarks[].
 type SubtaskBenchmarkPayload struct {
@@ -85,6 +94,9 @@ type JudgeJobMessage struct {
 
 // GetJobID returns the Redis Streams / Outbox correlation identifier for judge jobs.
 func (m JudgeJobMessage) GetJobID() string { return m.JobID }
+
+// DedupKey is the broker's idempotency key; judge jobs are never re-sent under the same job_id.
+func (m JudgeJobMessage) DedupKey() string { return m.JobID }
 
 // SubtaskTimingPayload matches judge_results.subtask_timings[].
 type SubtaskTimingPayload struct {

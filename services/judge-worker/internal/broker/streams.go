@@ -40,9 +40,12 @@ return 0
 `)
 )
 
-// JobIdentifiable provides the correlation job_id used for Redis-level idempotency/dedup.
+// JobIdentifiable provides the correlation job_id (logs) and the key used for Redis-level dedup.
 type JobIdentifiable interface {
 	GetJobID() string
+	// DedupKey is the idempotency key; it differs from GetJobID when one job_id is legitimately
+	// executed more than once (verify re-runs after a revision carry attempt > 0).
+	DedupKey() string
 }
 
 // LoopConfig controls consumer-loop polling, deduplication TTLs, lease heartbeat, and PEL reclaim cadence.
@@ -326,7 +329,7 @@ func (r *loopRunner[Req, Res]) handleEntry(ctx context.Context, entry goredis.XM
 	r.execSeq++
 	leaseToken := fmt.Sprintf("%s:%s:%d", r.consumer, entry.ID, r.execSeq)
 	jobID := strings.TrimSpace(req.GetJobID())
-	claim := claimJobExecution(ctx, r.client, r.jobStream, jobID, leaseToken, r.cfg.InflightTTL)
+	claim := claimJobExecution(ctx, r.client, r.jobStream, strings.TrimSpace(req.DedupKey()), leaseToken, r.cfg.InflightTTL)
 
 	switch claim.decision {
 	case claimAlreadyDone:
@@ -405,8 +408,8 @@ func dedupInflightKey(stream, jobID string) string {
 	return fmt.Sprintf("algobloom:worker:inflight:%s:%s", stream, jobID)
 }
 
-// claimJobExecution enforces job_id deduplication using a done marker and an exclusive per-attempt
-// inflight lease token. A held inflight lease is never stolen until renewed TTL expires or the owner releases it.
+// claimJobExecution enforces deduplication on the message's DedupKey (passed as jobID) using a done
+// marker and an exclusive per-attempt inflight lease token. A held inflight lease is never stolen until renewed TTL expires or the owner releases it.
 func claimJobExecution(
 	ctx context.Context,
 	client *goredis.Client,

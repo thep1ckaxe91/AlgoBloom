@@ -681,3 +681,59 @@ func TestRunLoop_PublishFailureReleasesInflightLease(t *testing.T) {
 		t.Fatalf("expected 0 pending entries after retry, got %+v err=%v", pending, err)
 	}
 }
+
+// A re-verification after a revision reuses job_id with attempt > 0: it must run, while a duplicate
+// of the same attempt is still deduplicated.
+func TestRunLoop_VerifyAttemptsDedupSeparately(t *testing.T) {
+	mr := miniredis.RunT(t)
+	client := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = client.Close() })
+
+	ctx := context.Background()
+	jobID := "55555555-5555-4555-8555-555555555520"
+	for _, attempt := range []int{0, 0, 1, 1} {
+		b, err := json.Marshal(contracts.VerifyJobMessage{JobID: jobID, ProblemID: "p", Attempt: attempt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := client.XAdd(ctx, &goredis.XAddArgs{
+			Stream: contracts.StreamVerifyJobs,
+			Values: map[string]any{contracts.PayloadField: string(b)},
+		}).Err(); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var calls atomic.Int32
+	runCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = broker.RunLoopWithConfig(runCtx, client, contracts.StreamVerifyJobs, contracts.GroupVerifyWorkers,
+			"attempt-worker-1", contracts.StreamVerifyResults, testLoopConfig(),
+			func(_ context.Context, msg contracts.VerifyJobMessage) contracts.VerifyResultMessage {
+				calls.Add(1)
+				return contracts.VerifyResultMessage{JobID: msg.JobID, ProblemID: msg.ProblemID, Attempt: msg.Attempt}
+			})
+	}()
+
+	deadline := time.Now().Add(1500 * time.Millisecond)
+	for time.Now().Before(deadline) {
+		pending, pErr := client.XPending(ctx, contracts.StreamVerifyJobs, contracts.GroupVerifyWorkers).Result()
+		if pErr == nil && pending.Count == 0 && calls.Load() == 2 {
+			break
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	time.Sleep(60 * time.Millisecond)
+	cancel()
+	<-done
+
+	if calls.Load() != 2 {
+		t.Fatalf("expected one run per attempt (2), got %d", calls.Load())
+	}
+	if n, err := client.XLen(ctx, contracts.StreamVerifyResults).Result(); err != nil || n != 2 {
+		t.Fatalf("expected 2 verify_results entries, got %d (err=%v)", n, err)
+	}
+}
