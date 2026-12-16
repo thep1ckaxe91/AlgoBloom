@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -110,7 +111,7 @@ func generateAndReadVerifyJob(t *testing.T, env *orchTestEnv) (string, gwredis.V
 	t.Helper()
 	rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
 		"tags": []string{"dp"}, "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256,
-	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT, "X-Request-ID": "req-oracle-1"})
 	if rec.Code != http.StatusAccepted {
 		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
 	}
@@ -194,5 +195,66 @@ func TestOracleShutdownBeforeProblemIsSaved(t *testing.T) {
 	}
 	if n, _ := env.redisClient.XLen(context.Background(), gwredis.StreamVerifyJobs).Result(); n != 0 {
 		t.Fatalf("no verify job may be published on shutdown, got %d", n)
+	}
+}
+
+// The oracle request carries the statement only (never the generator or the reference) and the
+// same request id and internal key as generate-problem.
+func TestOracleRequestBodyAndHeaders(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithOracle(true, 2*time.Second)
+	generateAndReadVerifyJob(t, env)
+	seen := env.aiOracleSeen.Load()
+	if seen == nil {
+		t.Fatal("test-oracle was not called")
+	}
+	for _, key := range []string{"generator_code", "reference_solution_cpp"} {
+		if strings.Contains(seen.body, key) {
+			t.Errorf("test-oracle body must not contain %s: %s", key, seen.body)
+		}
+	}
+	if seen.requestID != "req-oracle-1" || seen.apiKey != "test-internal-key" {
+		t.Errorf("headers not forwarded: request_id=%q api_key_set=%v", seen.requestID, seen.apiKey != "")
+	}
+}
+
+// A test-oracle call slower than its timeout is dropped: verify still goes out, without an oracle.
+func TestOracleTimeoutPublishesWithoutOracle(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithOracle(true, 150*time.Millisecond)
+	env.aiOracleDelay.Store(int64(10 * time.Second))
+	start := time.Now()
+	jobID, msg := generateAndReadVerifyJob(t, env)
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Fatalf("generation waited %v for a 150ms oracle timeout", elapsed)
+	}
+	if env.aiOracleCnt.Load() != 1 || msg.Oracle != nil || msg.JobID != jobID {
+		t.Fatalf("expected verify job without oracle: %+v", msg)
+	}
+	payload, err := env.store.GetJobPayload(context.Background(), jobID)
+	if err != nil || payload["oracle"] != nil || payload["ai_request"] == nil {
+		t.Fatalf("expected ai_request but no oracle in job payload: %v %v", payload, err)
+	}
+}
+
+// HTTP 200 with an oracle the judge would reject: verify goes out without it, ai_request is kept.
+func TestOracleUnusableResponse(t *testing.T) {
+	for name, resp := range map[string]service.AITestOracleResponse{
+		"small_max_n too big": {ValidatorPy: "v", SmallMaxN: 1001, OutputKind: "exact", BruteCPP: "b"},
+		"exact without brute": {ValidatorPy: "v", SmallMaxN: 8, OutputKind: "exact", ValidPy: "c"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := newOrchTestEnv(t, 0)
+			env.orch.WithOracle(true, 2*time.Second)
+			env.aiOracleResp.Store(&resp)
+			jobID, msg := generateAndReadVerifyJob(t, env)
+			if env.aiOracleCnt.Load() != 1 || msg.Oracle != nil {
+				t.Fatalf("expected verify job without oracle: %+v", msg)
+			}
+			payload, err := env.store.GetJobPayload(context.Background(), jobID)
+			if err != nil || payload["oracle"] != nil || payload["ai_request"] == nil {
+				t.Fatalf("expected ai_request but no oracle in job payload: %v %v", payload, err)
+			}
+		})
 	}
 }
