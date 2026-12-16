@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import type { createStudioApi } from './api.ts'
 import { studioErrorMessage } from './api.ts'
-import { flagLabels, oracleFlags, revisionCount, revisionNotes } from './review.ts'
+import { flagLabels, oracleFlags, oracleUnchecked, revisionCount, revisionNotes } from './review.ts'
 import type { LoadState, ReviewDecision, ReviewItem } from './types.ts'
 
 type StudioApi = Pick<ReturnType<typeof createStudioApi>, 'getReviewQueue' | 'decideReview'>
 
-/** Problems the oracle flagged or a revision fixed (PENDING_REVIEW). Loads on demand, never on mount. */
+/** Problems the oracle flagged or could not check, or a revision fixed (PENDING_REVIEW). Loads on demand, never on mount. */
 export default function ReviewQueuePanel({ api }: { api: StudioApi }) {
   const [queue, setQueue] = useState<LoadState<ReviewItem[]>>({ status: 'idle' })
   const [busy, setBusy] = useState<string>()
@@ -35,7 +35,7 @@ export default function ReviewQueuePanel({ api }: { api: StudioApi }) {
 
   return <section className="studio-panel" aria-labelledby="review-title">
     <h2 id="review-title">Đề chờ duyệt</h2>
-    <p className="field-help">Đề có cờ của trọng tài hoặc đã được AI sửa lại.</p>
+    <p className="field-help">Đề có cờ của trọng tài, trọng tài không kiểm được, hoặc đã được AI sửa lại.</p>
     <button type="button" className="secondary-button" onClick={load} disabled={queue.status === 'loading'}>
       {queue.status === 'idle' ? 'Tải danh sách' : 'Tải lại'}
     </button>
@@ -52,6 +52,7 @@ export default function ReviewQueuePanel({ api }: { api: StudioApi }) {
             <p><strong>{item.title}</strong> · {item.difficulty}</p>
             <p className="muted">ID đề: {item.problem_id}</p>
             {revisions > 0 && <p>Đã sửa {revisions} lần.</p>}
+            {oracleUnchecked(item.result) && <p>Trọng tài không kiểm được đề: chỉ có kiểm tra trong sandbox.</p>}
             {reasons.map((note, index) => <div key={`r${index}`}>
               <p>Lý do sửa</p>
               <pre className="review-note">{note}</pre>

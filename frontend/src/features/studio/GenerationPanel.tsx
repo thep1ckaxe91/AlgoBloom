@@ -26,8 +26,8 @@ export default function GenerationPanel({ state, onStop, onResume, onOpenProblem
       <dl className="job-details"><dt>resource_type</dt><dd>{job?.resource_type}</dd><dt>resource_id (ID đề bài)</dt><dd>{job?.resource_id}</dd></dl>
       {typeof verified === 'boolean' && <p>Kết quả xác minh từ job (verified): <strong>{String(verified)}</strong></p>}
       {typeof tiers === 'number' && Number.isSafeInteger(tiers) && tiers >= 0 && <p>Số tầng đạt (tiers_passed): {tiers}</p>}
-      {verified === true && problemStatus === 'PENDING_REVIEW' && <p>Trọng tài gắn cờ hoặc đề đã được sửa: đề chờ duyệt ở mục “Đề chờ duyệt”.</p>}
-      {verified === true && reviewTier === 'yellow' && problemStatus === 'PUBLISHED' && <p>Đề đã xuất bản. Trọng tài gắn cờ hoặc đề đã được sửa: nên kiểm tra lại đề.</p>}
+      {verified === true && problemStatus === 'PENDING_REVIEW' && <p>Trọng tài gắn cờ, không kiểm được đề, hoặc đề đã được sửa: đề chờ duyệt ở mục “Đề chờ duyệt”.</p>}
+      {verified === true && reviewTier === 'yellow' && problemStatus === 'PUBLISHED' && <p>Đề đã xuất bản. Trọng tài gắn cờ, không kiểm được đề, hoặc đề đã được sửa: nên kiểm tra lại đề.</p>}
       {verified !== true && <p className="muted">Chưa có xác minh thành công để mở đề bài.</p>}
       {onOpenProblem && <button type="button" className="secondary-button" onClick={onOpenProblem}>Mở đề bài</button>}
     </>}

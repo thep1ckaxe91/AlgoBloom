@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { afterEach, test } from 'node:test'
 import { JSDOM } from 'jsdom'
 import ReviewQueuePanel from '../src/features/studio/ReviewQueuePanel.tsx'
-import { isReviewItem, oracleFlags, revisionCount, revisionNotes } from '../src/features/studio/review.ts'
+import { isReviewItem, oracleFlags, oracleUnchecked, revisionCount, revisionNotes } from '../src/features/studio/review.ts'
 import type { ReviewDecision, ReviewItem } from '../src/features/studio/types.ts'
 import { isProblemSummary } from '../src/features/workspace/validation.ts'
 
@@ -38,6 +38,26 @@ test('review items and flags are validated before display', () => {
   assert.deepEqual(revisionNotes(item.result), ['Input: 2 5 5 | reference prints: 1'])
   assert.deepEqual(revisionNotes({ revisions: [{ failures: [{ note: 7 }] }, 'x'] }), [])
   assert.deepEqual(oracleFlags(null), [])
+})
+
+test('an unchecked oracle is named only when it explains the review', () => {
+  assert.equal(oracleUnchecked({ oracle_status: 'unusable' }), true)
+  assert.equal(oracleUnchecked({ oracle_status: 'error', revisions: [{ attempt: 1 }] }), true)
+  assert.equal(oracleUnchecked({ review_tier: 'yellow' }), true, 'test-oracle failed: nothing else explains yellow')
+  assert.equal(oracleUnchecked({ oracle_status: 'checked' }), false)
+  assert.equal(oracleUnchecked(item.result), false, 'flags and revisions explain the review')
+  assert.equal(oracleUnchecked({ revisions: [{ attempt: 1 }] }), false, 'oracle off, revised')
+})
+
+test('queue names an unchecked oracle', async () => {
+  const unchecked: ReviewItem = { ...item, result: { verified: true, review_tier: 'yellow', oracle_status: 'unusable' } }
+  const api = {
+    getReviewQueue: async () => [unchecked],
+    decideReview: async () => { throw new Error('unused') },
+  }
+  render(<ReviewQueuePanel api={api} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Tải danh sách' }))
+  await screen.findByText(/Trọng tài không kiểm được đề/)
 })
 
 test('workspace accepts PENDING_REVIEW for teachers opening a flagged problem', () => {

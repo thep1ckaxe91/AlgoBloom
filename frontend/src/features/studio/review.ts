@@ -39,6 +39,14 @@ export function revisionCount(result: ReviewItem['result']): number {
   return Array.isArray(raw) ? raw.length : 0
 }
 
+/** True when the oracle gave no verdict: the judge reported it unusable or in error, or nothing else
+ * (no flag, no revision) explains the review (test-oracle failed, so verify ran without an oracle). */
+export function oracleUnchecked(result: ReviewItem['result']): boolean {
+  const status = result?.oracle_status
+  if (status === 'unusable' || status === 'error') return true
+  return status !== 'checked' && oracleFlags(result).length === 0 && revisionCount(result) === 0
+}
+
 export const flagLabels: Record<string, string> = {
   INPUT_INVALID: 'Generator sinh input sai ràng buộc',
   ORACLE_MISMATCH: 'Reference lệch brute force',
