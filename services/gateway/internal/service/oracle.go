@@ -72,8 +72,11 @@ func (o *Orchestrator) WithOracle(enabled bool, timeout time.Duration) *Orchestr
 }
 
 // toVerifyOracle keeps only a usable oracle; anything else means verify runs without one.
+// maxOracleSmallN matches verify_jobs.oracle.small_max_n; the judge rejects larger values at ingress.
+const maxOracleSmallN = 1000
+
 func toVerifyOracle(resp *AITestOracleResponse) *gwredis.OraclePayload {
-	if resp == nil || strings.TrimSpace(resp.ValidatorPy) == "" || resp.SmallMaxN < 1 {
+	if resp == nil || strings.TrimSpace(resp.ValidatorPy) == "" || resp.SmallMaxN < 1 || resp.SmallMaxN > maxOracleSmallN {
 		return nil
 	}
 	switch resp.OutputKind {

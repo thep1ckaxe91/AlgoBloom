@@ -1,0 +1,35 @@
+package service
+
+import "testing"
+
+// toVerifyOracle forwards only oracles the judge accepts at ingress (verify_jobs.oracle bounds).
+func TestToVerifyOracleBounds(t *testing.T) {
+	base := func() *AITestOracleResponse {
+		return &AITestOracleResponse{ValidatorPy: "v", SmallMaxN: 8, OutputKind: "exact", BruteCPP: "b"}
+	}
+	cases := []struct {
+		name   string
+		mutate func(*AITestOracleResponse)
+		keep   bool
+	}{
+		{"exact", func(*AITestOracleResponse) {}, true},
+		{"small_max_n 1000", func(r *AITestOracleResponse) { r.SmallMaxN = 1000 }, true},
+		{"small_max_n 1001", func(r *AITestOracleResponse) { r.SmallMaxN = 1001 }, false},
+		{"small_max_n 0", func(r *AITestOracleResponse) { r.SmallMaxN = 0 }, false},
+		{"no validator", func(r *AITestOracleResponse) { r.ValidatorPy = " " }, false},
+		{"exact without brute", func(r *AITestOracleResponse) { r.BruteCPP = "" }, false},
+		{"any_valid", func(r *AITestOracleResponse) { r.OutputKind, r.BruteCPP, r.ValidPy = "any_valid", "", "c" }, true},
+		{"any_valid without valid_py", func(r *AITestOracleResponse) { r.OutputKind = "any_valid" }, false},
+		{"unknown kind", func(r *AITestOracleResponse) { r.OutputKind = "interactive" }, false},
+	}
+	for _, c := range cases {
+		r := base()
+		c.mutate(r)
+		if got := toVerifyOracle(r) != nil; got != c.keep {
+			t.Errorf("%s: forwarded=%v, want %v", c.name, got, c.keep)
+		}
+	}
+	if toVerifyOracle(nil) != nil {
+		t.Error("nil response must give no oracle")
+	}
+}
