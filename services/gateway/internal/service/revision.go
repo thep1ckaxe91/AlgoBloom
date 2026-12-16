@@ -427,8 +427,11 @@ func (o *Orchestrator) applyVerifyResult(ctx context.Context, msg gwredis.Verify
 		"subtask_benchmarks": msg.SubtaskBenchmarks,
 	}
 	tier := reviewTier(msg, st, o.oracle.enabled)
+	needsReview := o.review.enabled && tier == tierYellow
 	if st != nil || msg.OracleStatus != "" {
 		resultMap["review_tier"] = tier
+		// A yellow problem is PUBLISHED when review is off; clients read the outcome here, not from the tier.
+		resultMap["problem_status"] = problemStatusAfterVerify(msg.Verified, needsReview)
 	}
 	if msg.OracleStatus != "" {
 		resultMap["oracle_status"] = msg.OracleStatus
@@ -448,8 +451,20 @@ func (o *Orchestrator) applyVerifyResult(ctx context.Context, msg gwredis.Verify
 		ErrorCode:    msg.ErrorCode,
 		ErrorMessage: msg.ErrorMessage,
 		CompletedAt:  completedAt,
-		NeedsReview:  o.review.enabled && tier == tierYellow,
+		NeedsReview:  needsReview,
 	})
+}
+
+// problemStatusAfterVerify mirrors repo.ApplyVerifyResult: the status verification gives the problem.
+func problemStatusAfterVerify(verified, needsReview bool) string {
+	switch {
+	case !verified:
+		return "FAILED"
+	case needsReview:
+		return "PENDING_REVIEW"
+	default:
+		return "PUBLISHED"
+	}
 }
 
 // handleVerifyWithState is HandleVerifyResult when oracle, revision or review is on.

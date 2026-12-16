@@ -82,8 +82,8 @@ func TestReviewFixedProblemWaitsForTeacher(t *testing.T) {
 	if j.Status != "COMPLETED" || problemStatus(env, first.ProblemID) != "PENDING_REVIEW" {
 		t.Fatalf("revised problem must wait for review: job=%s problem=%s", j.Status, problemStatus(env, first.ProblemID))
 	}
-	if j.Result["review_tier"] != "yellow" || j.Result["revisions"] == nil {
-		t.Fatalf("job result should record tier and revisions: %v", j.Result)
+	if j.Result["review_tier"] != "yellow" || j.Result["revisions"] == nil || j.Result["problem_status"] != "PENDING_REVIEW" {
+		t.Fatalf("job result should record tier, outcome and revisions: %v", j.Result)
 	}
 	if revs, _ := json.Marshal(j.Result["revisions"]); !strings.Contains(string(revs), "brute force prints: 6") {
 		t.Fatalf("revision record keeps the failing test for the teacher: %s", revs)
@@ -147,7 +147,8 @@ func TestReviewOffPublishesButRecordsTier(t *testing.T) {
 	jobs := verifyJobs(t, env)
 	deliver(t, env, clean(jobs[1]))
 	j := jobOf(t, env, jobID)
-	if problemStatus(env, first.ProblemID) != "PUBLISHED" || j.Result["review_tier"] != "yellow" {
+	if problemStatus(env, first.ProblemID) != "PUBLISHED" || j.Result["review_tier"] != "yellow" ||
+		j.Result["problem_status"] != "PUBLISHED" {
 		t.Fatalf("review off: problem=%s result=%v", problemStatus(env, first.ProblemID), j.Result)
 	}
 }
