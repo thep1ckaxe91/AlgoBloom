@@ -79,7 +79,7 @@ type CreateGeneratedProblemParams struct {
 	ReferenceSolutionCPP string
 	CreatedBy            string
 	TagIDs               []string
-	JobPayload           map[string]any
+	JobPayload           map[string]any // merged into jobs.payload (JSONB ||) when the problem is attached
 }
 
 // CreateSubmissionAndJobParams defines inputs for persisting a student submission and its judge job.
@@ -191,6 +191,10 @@ func (s *Store) CreateGeneratedProblemForJob(ctx context.Context, jobID string, 
 	if err != nil {
 		return "", fmt.Errorf("marshal subtask_tiers: %w", err)
 	}
+	payloadJSON, err := marshalJSONObject(params.JobPayload)
+	if err != nil {
+		return "", fmt.Errorf("marshal job payload: %w", err)
+	}
 
 	slug := params.Slug
 	for attempt := 0; attempt < 2; attempt++ {
@@ -245,12 +249,13 @@ func (s *Store) CreateGeneratedProblemForJob(ctx context.Context, jobID string, 
 			}
 		}
 
+		// JobPayload keys are merged into jobs.payload in the same transaction.
 		const updateJobSQL = `
 			UPDATE jobs
-			SET resource_type = 'PROBLEM', resource_id = $2, updated_at = NOW()
+			SET resource_type = 'PROBLEM', resource_id = $2, payload = payload || $3::jsonb, updated_at = NOW()
 			WHERE id = $1
 		`
-		if _, err := tx.Exec(ctx, updateJobSQL, jobID, problemID); err != nil {
+		if _, err := tx.Exec(ctx, updateJobSQL, jobID, problemID, string(payloadJSON)); err != nil {
 			_ = tx.Rollback(ctx)
 			return "", fmt.Errorf("attach problem to job: %w", err)
 		}

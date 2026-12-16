@@ -114,6 +114,8 @@ type OrchestrationStore interface {
 	GetSubmissionForAnalysis(ctx context.Context, submissionID string) (*repo.SubmissionForAnalysis, error)
 	GetAICache(ctx context.Context, problemID, sha256Hex string) (*repo.AICacheEntry, error)
 	InsertAICache(ctx context.Context, entry repo.AICacheEntry) error
+	MergeJobPayload(ctx context.Context, jobID string, patch map[string]any) error
+	GetJobPayload(ctx context.Context, jobID string) (map[string]any, error)
 }
 
 // JobPublisher enqueues async verification and judging tasks onto Redis Streams.
@@ -141,6 +143,7 @@ type Orchestrator struct {
 	bgWG             sync.WaitGroup
 	genSem           chan struct{}
 	now              func() time.Time
+	oracle           oracleConfig
 }
 
 // NewOrchestrator creates an Orchestrator backed by ReadStore.

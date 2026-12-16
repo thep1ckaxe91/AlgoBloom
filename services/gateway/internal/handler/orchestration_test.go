@@ -33,6 +33,7 @@ type memoryOrchStore struct {
 	jobs            map[string]*repo.Job
 	aiCache         map[string]repo.AICacheEntry
 	aiCacheInsertOp atomic.Int32
+	payloads        map[string]map[string]any
 }
 
 func newMemoryOrchStore(base *memoryQueryStore) *memoryOrchStore {
@@ -147,7 +148,7 @@ func (m *memoryOrchStore) CreateGeneratedProblemForJob(_ context.Context, jobID 
 	j.ResourceType = &resType
 	j.ResourceID = &resID
 	j.UpdatedAt = now
-	return problemID, nil
+	return problemID, m.mergePayloadLocked(jobID, params.JobPayload)
 }
 
 func (m *memoryOrchStore) GetProblemForJudging(_ context.Context, problemID string) (*repo.ProblemForJudging, error) {
@@ -376,6 +377,11 @@ type orchTestEnv struct {
 	lastRequestID  atomic.Value
 	lastGenReq     atomic.Value
 	lastAnalyzeReq atomic.Value
+	aiOracleCnt    atomic.Int32
+	aiOracleStatus atomic.Int32
+	aiOracleDelay  atomic.Int64 // nanoseconds the fake test-oracle waits before answering
+	aiOracleResp   atomic.Pointer[service.AITestOracleResponse]
+	aiOracleSeen   atomic.Pointer[oracleCall]
 }
 
 type aiCustomHTTPResp struct {
@@ -540,6 +546,8 @@ func newOrchTestEnv(t *testing.T, aiDelay time.Duration) *orchTestEnv {
 				ReferenceSolutionCPP: "#include <iostream>\nint main(){return 0;}\n",
 				ModelVersion:         "gemini-3.8-flash",
 			})
+		case "/internal/ai/test-oracle":
+			env.serveTestOracle(w, r)
 		case "/internal/ai/analyze-complexity":
 			var anReq service.AIAnalyzeComplexityRequest
 			if err := json.NewDecoder(r.Body).Decode(&anReq); err == nil {

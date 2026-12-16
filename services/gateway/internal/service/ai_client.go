@@ -133,6 +133,7 @@ type AIAnalyzeComplexityResponse struct {
 type AIClient interface {
 	GenerateProblem(ctx context.Context, req AIGenerateProblemRequest) (*AIGenerateProblemResponse, error)
 	AnalyzeComplexity(ctx context.Context, req AIAnalyzeComplexityRequest) (*AIAnalyzeComplexityResponse, error)
+	TestOracle(ctx context.Context, req AITestOracleRequest) (*AITestOracleResponse, error)
 }
 
 // HTTPAIClient communicates with the internal AI Pedagogical Service using X-Internal-API-Key.
