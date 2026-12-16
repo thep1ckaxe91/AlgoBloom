@@ -111,6 +111,10 @@ form > .field-help { margin-top: 0.75rem; }
 .studio-panel legend { font-weight: 600; }
 .generate-button { margin-top: 0.75rem; }
 .job-details { display: grid; gap: 0.5rem; }
+.review-queue { list-style: none; padding: 0; display: grid; gap: 1rem; }
+.review-queue li { border-top: 1px solid #dce5dd; padding-top: 0.75rem; }
+.review-note { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 10rem; overflow: auto; font-size: 0.85rem; background: #f5f8f5; padding: 0.5rem; border-radius: 0.5rem; }
+.review-actions { display: flex; gap: 0.5rem; }
 .job-details dt { color: #4d665a; font-size: 0.875rem; }
 .job-details dd { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
 .studio-panel fieldset { margin-top: 1rem; }

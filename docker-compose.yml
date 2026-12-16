@@ -22,7 +22,7 @@ services:
       context: ./services/gateway/migrations
       dockerfile_inline: |
         FROM postgres:16-alpine
-        COPY 001_init.sql 002_seed.sql /docker-entrypoint-initdb.d/
+        COPY 001_init.sql 002_seed.sql 003_problem_review.sql /docker-entrypoint-initdb.d/
     container_name: algobloom-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-algobloom}
@@ -80,6 +80,7 @@ services:
       AI_ORACLE_ENABLED: ${AI_ORACLE_ENABLED:-false}
       AI_ORACLE_TIMEOUT_SECONDS: ${AI_ORACLE_TIMEOUT_SECONDS:-180}
       AI_REVISION_MAX_ATTEMPTS: ${AI_REVISION_MAX_ATTEMPTS:-0}
+      PROBLEM_REVIEW_ENABLED: ${PROBLEM_REVIEW_ENABLED:-false}
     ports:
       - "${GATEWAY_PORT:-8000}:8000"
     depends_on:

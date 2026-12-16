@@ -58,6 +58,7 @@ func main() {
 	oracleEnabled := envBoolOrDefault("AI_ORACLE_ENABLED", false)
 	oracleTimeout := time.Duration(envIntOrDefault("AI_ORACLE_TIMEOUT_SECONDS", 180)) * time.Second
 	revisionMax := envIntInRangeOrDefault("AI_REVISION_MAX_ATTEMPTS", 0, 0, service.MaxRevisionAttempts)
+	reviewEnabled := envBoolOrDefault("PROBLEM_REVIEW_ENABLED", false)
 	consumerName := envOrDefault("REDIS_CONSUMER_NAME", "gateway-1")
 
 	startupCtx, startupCancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -109,7 +110,8 @@ func main() {
 		WithAllowMockAICache(mockAI).
 		WithBypassAICache(bypassAICache).
 		WithOracle(oracleEnabled, oracleTimeout).
-		WithRevision(store, revisionMax)
+		WithRevision(store, revisionMax).
+		WithProblemReview(store, reviewEnabled)
 	refreshStore := auth.NewRedisRefreshStore(redisClient)
 	apiHandler := handler.NewAPIHandler(store, tokenManager, refreshStore, orch)
 

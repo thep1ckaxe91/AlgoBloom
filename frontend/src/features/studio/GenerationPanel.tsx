@@ -10,6 +10,9 @@ export default function GenerationPanel({ state, onStop, onResume, onOpenProblem
   const safeCode = code && /^[A-Z][A-Z0-9_]{0,63}$/.test(code) ? code : undefined
   const verified = job?.result?.verified
   const tiers = job?.result?.tiers_passed
+  const reviewTier = job?.result?.review_tier
+  // problem_status is the outcome; a yellow problem is PUBLISHED when teacher review is off.
+  const problemStatus = job?.result?.problem_status
   return <section className="studio-panel" aria-labelledby="generation-title" aria-busy={state.phase === 'submitting' || state.phase === 'tracking'}>
     <h2 id="generation-title">Trạng thái tạo đề</h2>
     {state.phase === 'idle' && <p>Chưa có yêu cầu tạo đề.</p>}
@@ -23,6 +26,8 @@ export default function GenerationPanel({ state, onStop, onResume, onOpenProblem
       <dl className="job-details"><dt>resource_type</dt><dd>{job?.resource_type}</dd><dt>resource_id (ID đề bài)</dt><dd>{job?.resource_id}</dd></dl>
       {typeof verified === 'boolean' && <p>Kết quả xác minh từ job (verified): <strong>{String(verified)}</strong></p>}
       {typeof tiers === 'number' && Number.isSafeInteger(tiers) && tiers >= 0 && <p>Số tầng đạt (tiers_passed): {tiers}</p>}
+      {verified === true && problemStatus === 'PENDING_REVIEW' && <p>Trọng tài gắn cờ, không kiểm được đề, hoặc đề đã được sửa: đề chờ duyệt ở mục “Đề chờ duyệt”.</p>}
+      {verified === true && reviewTier === 'yellow' && problemStatus === 'PUBLISHED' && <p>Đề đã xuất bản. Trọng tài gắn cờ, không kiểm được đề, hoặc đề đã được sửa: nên kiểm tra lại đề.</p>}
       {verified !== true && <p className="muted">Chưa có xác minh thành công để mở đề bài.</p>}
       {onOpenProblem && <button type="button" className="secondary-button" onClick={onOpenProblem}>Mở đề bài</button>}
     </>}
