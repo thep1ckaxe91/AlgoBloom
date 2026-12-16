@@ -20,6 +20,10 @@ func TestToVerifyOracleBounds(t *testing.T) {
 		{"small_max_n 1000", func(r *AITestOracleResponse) { r.SmallMaxN = 1000 }, true},
 		{"small_max_n 1001", func(r *AITestOracleResponse) { r.SmallMaxN = 1001 }, false},
 		{"small_max_n 0", func(r *AITestOracleResponse) { r.SmallMaxN = 0 }, false},
+		{"small_max_n negative", func(r *AITestOracleResponse) { r.SmallMaxN = -5 }, false},
+		{"float", func(r *AITestOracleResponse) { r.OutputKind = "float" }, true},
+		{"float without brute", func(r *AITestOracleResponse) { r.OutputKind, r.BruteCPP = "float", "" }, false},
+		{"float with only valid_py", func(r *AITestOracleResponse) { r.OutputKind, r.BruteCPP, r.ValidPy = "float", "", "c" }, false},
 		{"no validator", func(r *AITestOracleResponse) { r.ValidatorPy = " " }, false},
 		{"exact without brute", func(r *AITestOracleResponse) { r.BruteCPP = "" }, false},
 		{"any_valid", func(r *AITestOracleResponse) { r.OutputKind, r.BruteCPP, r.ValidPy = "any_valid", "", "c" }, true},
@@ -35,6 +39,23 @@ func TestToVerifyOracleBounds(t *testing.T) {
 	}
 	if toVerifyOracle(nil) != nil {
 		t.Error("nil response must give no oracle")
+	}
+}
+
+// When the model returns both programs, only the one for output_kind is forwarded.
+func TestToVerifyOracleKeepsOnlyKindProgram(t *testing.T) {
+	both := func(kind string) *AITestOracleResponse {
+		return &AITestOracleResponse{ValidatorPy: "v", SmallMaxN: 8, OutputKind: kind, BruteCPP: "b", ValidPy: "c"}
+	}
+	for _, kind := range []string{"exact", "float"} {
+		got := toVerifyOracle(both(kind))
+		if got == nil || got.BruteCPP != "b" || got.ValidPy != "" || got.OutputKind != kind {
+			t.Errorf("%s: %+v", kind, got)
+		}
+	}
+	got := toVerifyOracle(both("any_valid"))
+	if got == nil || got.ValidPy != "c" || got.BruteCPP != "" {
+		t.Errorf("any_valid: %+v", got)
 	}
 }
 

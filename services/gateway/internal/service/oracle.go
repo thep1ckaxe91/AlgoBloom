@@ -79,25 +79,27 @@ func toVerifyOracle(resp *AITestOracleResponse) *gwredis.OraclePayload {
 	if resp == nil || strings.TrimSpace(resp.ValidatorPy) == "" || resp.SmallMaxN < 1 || resp.SmallMaxN > maxOracleSmallN {
 		return nil
 	}
+	out := &gwredis.OraclePayload{
+		ValidatorPy: resp.ValidatorPy,
+		SmallMaxN:   resp.SmallMaxN,
+		OutputKind:  resp.OutputKind,
+	}
+	// Only the program for this output kind goes on: the other one is never run.
 	switch resp.OutputKind {
 	case "exact", "float":
 		if strings.TrimSpace(resp.BruteCPP) == "" {
 			return nil
 		}
+		out.BruteCPP = resp.BruteCPP
 	case "any_valid":
 		if strings.TrimSpace(resp.ValidPy) == "" {
 			return nil
 		}
+		out.ValidPy = resp.ValidPy
 	default:
 		return nil
 	}
-	return &gwredis.OraclePayload{
-		ValidatorPy: resp.ValidatorPy,
-		SmallMaxN:   resp.SmallMaxN,
-		OutputKind:  resp.OutputKind,
-		BruteCPP:    resp.BruteCPP,
-		ValidPy:     resp.ValidPy,
-	}
+	return out
 }
 
 // fetchOracle calls test-oracle for a freshly generated problem. Errors and timeouts only log:
