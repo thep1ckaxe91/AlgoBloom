@@ -37,8 +37,10 @@ type Handler struct {
 	Builder      TestCaseBuilder
 	Grader       runner.Grader
 	Now          func() time.Time
-	// Scripts runs oracle Python scripts; nil falls back to Builder when it implements ScriptRunner.
+	// Scripts runs the oracle's Python scripts. A job with `oracle` and no Scripts gets oracle_status "error".
 	Scripts ScriptRunner
+	// Oracle holds the oracle limits; zero fields take DefaultOracleConfig values.
+	Oracle OracleConfig
 }
 
 // NewHandler constructs a production Verify Handler backed by python3, g++14, and dmoj-cli (cptbox).
@@ -46,12 +48,15 @@ func NewHandler(problemsDir string, casesPerTier int, grader runner.Grader) *Han
 	if casesPerTier <= 0 {
 		casesPerTier = defaultCasesPerTier
 	}
+	builder := NewLocalTestCaseBuilder()
 	return &Handler{
 		ProblemsDir:  problemsDir,
 		CasesPerTier: casesPerTier,
-		Builder:      NewLocalTestCaseBuilder(),
+		Builder:      builder,
 		Grader:       grader,
 		Now:          time.Now,
+		Scripts:      builder,
+		Oracle:       DefaultOracleConfig(),
 	}
 }
 
@@ -112,11 +117,8 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 		return failResult("WORKER_IO_ERROR", fmt.Sprintf("write reference.cpp: %v", err), nil)
 	}
 
-	scripts := h.Scripts
-	if scripts == nil {
-		scripts, _ = h.Builder.(ScriptRunner)
-	}
-	oracle := newOracleCheck(job, h.Builder, scripts, workDir)
+	oracle := newOracleCheck(job, h.Oracle, h.Builder, h.Scripts, workDir)
+	oracle.prepare()
 
 	// 1. Compile reference solution once to generate expected .out files.
 	if err := h.Builder.CompileReference(ctx, refSrcPath, refBinPath); err != nil {

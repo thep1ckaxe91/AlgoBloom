@@ -74,7 +74,7 @@ type VerifyResultMessage struct {
 	ErrorMessage      *string                   `json:"error_message"`
 	CompletedAt       string                    `json:"completed_at"`
 	Attempt           int                       `json:"attempt,omitempty"`
-	OracleStatus      string                    `json:"oracle_status,omitempty"`
+	OracleStatus      OracleStatus              `json:"oracle_status,omitempty"`
 	OracleFlags       []OracleFlag              `json:"oracle_flags,omitempty"`
 }
 
@@ -158,6 +158,14 @@ func (m VerifyJobMessage) Validate() error {
 	for _, t := range m.SubtaskTiers {
 		if t.Tier <= 0 || t.MaxN <= 0 || t.Points <= 0 {
 			return fmt.Errorf("invalid subtask tier %+v", t)
+		}
+	}
+	if m.Attempt < 0 || m.Attempt > MaxVerifyAttempt {
+		return fmt.Errorf("attempt must be in 0..%d, got %d", MaxVerifyAttempt, m.Attempt)
+	}
+	if m.Oracle != nil {
+		if err := m.Oracle.Validate(); err != nil {
+			return err
 		}
 	}
 	return nil
