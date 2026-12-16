@@ -19,6 +19,11 @@ func (m *memoryOrchStore) MergeJobPayload(_ context.Context, jobID string, patch
 	if _, ok := m.jobs[jobID]; !ok {
 		return repo.ErrNotFound
 	}
+	return m.mergePayloadLocked(jobID, patch)
+}
+
+// mergePayloadLocked merges patch into the job payload; the caller holds m.mu.
+func (m *memoryOrchStore) mergePayloadLocked(jobID string, patch map[string]any) error {
 	if len(patch) == 0 {
 		return nil
 	}

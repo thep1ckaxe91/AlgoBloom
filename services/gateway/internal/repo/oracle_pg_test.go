@@ -39,9 +39,14 @@ func TestJobPayloadSQL(t *testing.T) {
 		OutputFormatMD: "X", ConstraintsMD: "1 <= N", Difficulty: 1200, TimeLimitMS: 2000, MemoryLimitMB: 256,
 		TargetComplexity: "O(N)", SampleCases: []repo.SampleCase{{Input: "1", Output: "1"}},
 		GeneratorCode: "print(1)", ReferenceSolutionCPP: "int main(){}", CreatedBy: teacher,
+		JobPayload: map[string]any{"tags": []string{"dp"}, "ai_request": map[string]any{"difficulty": 1200}},
 	})
 	if err != nil || problemID == "" {
 		t.Fatalf("create generated problem: %q %v", problemID, err)
+	}
+	payload, err := s.GetJobPayload(ctx, jobID)
+	if err != nil || payload["tags"] == nil || payload["ai_request"] == nil {
+		t.Fatalf("job payload must be merged in the create transaction: %v %v", payload, err)
 	}
 	if err := s.MergeJobPayload(ctx, jobID, nil); err != nil {
 		t.Fatalf("nil patch: %v", err)
@@ -49,8 +54,8 @@ func TestJobPayloadSQL(t *testing.T) {
 	if err := s.MergeJobPayload(ctx, jobID, map[string]any{"oracle": map[string]any{"small_max_n": 8}}); err != nil {
 		t.Fatal(err)
 	}
-	payload, err := s.GetJobPayload(ctx, jobID)
-	if err != nil || payload["oracle"] == nil || payload["tags"] == nil {
+	payload, err = s.GetJobPayload(ctx, jobID)
+	if err != nil || payload["oracle"] == nil || payload["tags"] == nil || payload["ai_request"] == nil {
 		t.Fatalf("payload after merge: %v %v", payload, err)
 	}
 

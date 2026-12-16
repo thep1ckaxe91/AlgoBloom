@@ -148,7 +148,7 @@ func (m *memoryOrchStore) CreateGeneratedProblemForJob(_ context.Context, jobID 
 	j.ResourceType = &resType
 	j.ResourceID = &resID
 	j.UpdatedAt = now
-	return problemID, nil
+	return problemID, m.mergePayloadLocked(jobID, params.JobPayload)
 }
 
 func (m *memoryOrchStore) GetProblemForJudging(_ context.Context, problemID string) (*repo.ProblemForJudging, error) {
