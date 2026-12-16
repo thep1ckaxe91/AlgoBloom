@@ -48,8 +48,14 @@ type AITestOracleResponse struct {
 	ModelVersion string `json:"model_version"`
 }
 
-// TestOracle invokes POST /internal/ai/test-oracle. The caller sets the deadline.
+// TestOracle invokes POST /internal/ai/test-oracle. The caller's deadline wins; without one the
+// call is bounded by DefaultAIOracleTimeout (the HTTP client itself has no timeout).
 func (c *HTTPAIClient) TestOracle(ctx context.Context, req AITestOracleRequest) (*AITestOracleResponse, error) {
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, DefaultAIOracleTimeout)
+		defer cancel()
+	}
 	var out AITestOracleResponse
 	if err := c.postJSON(ctx, "/internal/ai/test-oracle", req, &out); err != nil {
 		return nil, err
