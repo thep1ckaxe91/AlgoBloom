@@ -2,6 +2,8 @@ package service
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 )
@@ -56,6 +58,28 @@ func TestToVerifyOracleKeepsOnlyKindProgram(t *testing.T) {
 	got := toVerifyOracle(both("any_valid"))
 	if got == nil || got.ValidPy != "c" || got.BruteCPP != "" {
 		t.Errorf("any_valid: %+v", got)
+	}
+}
+
+type captureOracleAI struct {
+	AIClient
+	req AITestOracleRequest
+}
+
+func (c *captureOracleAI) TestOracle(_ context.Context, req AITestOracleRequest) (*AITestOracleResponse, error) {
+	c.req = req
+	return nil, nil
+}
+
+// A generated problem without samples is sent as "sample_cases": [] (the schema wants an array).
+func TestFetchOracleSendsEmptySampleArray(t *testing.T) {
+	ai := &captureOracleAI{}
+	o := &Orchestrator{aiClient: ai}
+	o.WithOracle(true, time.Second)
+	o.fetchOracle(context.Background(), "req", "job", &AIGenerateProblemResponse{Title: "t"})
+	raw, err := json.Marshal(ai.req)
+	if err != nil || !strings.Contains(string(raw), `"sample_cases":[]`) {
+		t.Fatalf("request body %s (%v)", raw, err)
 	}
 }
 

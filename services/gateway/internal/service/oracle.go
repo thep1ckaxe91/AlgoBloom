@@ -20,7 +20,8 @@ const (
 )
 
 // AITestOracleProblem is the part of a generated problem sent to POST /internal/ai/test-oracle.
-// The service ignores reference, generator and sample outputs, so they are not sent.
+// The reference solution and generator are never sent. Sample cases go whole (the request schema
+// requires sample_cases[].output); the AI service strips the outputs before the model sees them.
 type AITestOracleProblem struct {
 	Title            string            `json:"title"`
 	StatementMD      string            `json:"statement_md"`
@@ -121,7 +122,7 @@ func (o *Orchestrator) fetchOracle(bgCtx context.Context, reqID, jobID string, g
 		OutputFormatMD:   generated.OutputFormatMD,
 		ConstraintsMD:    generated.ConstraintsMD,
 		TargetComplexity: generated.TargetComplexity,
-		SampleCases:      generated.SampleCases,
+		SampleCases:      nonNilSamples(generated.SampleCases),
 	}})
 	if err != nil {
 		log.Printf("[orchestration] test-oracle for job %s skipped (request_id=%s): %v", jobID, reqID, internalErrorDetail(err))
@@ -136,6 +137,14 @@ func (o *Orchestrator) fetchOracle(bgCtx context.Context, reqID, jobID string, g
 		log.Printf("[orchestration] test-oracle for job %s returned no usable oracle (kind=%q)", jobID, kind)
 	}
 	return oracle
+}
+
+// nonNilSamples sends sample_cases as [] rather than null.
+func nonNilSamples(cases []repo.SampleCase) []repo.SampleCase {
+	if cases == nil {
+		return []repo.SampleCase{}
+	}
+	return cases
 }
 
 // rememberForVerify stores what later steps need (re-verify after a revision) in jobs.payload.
