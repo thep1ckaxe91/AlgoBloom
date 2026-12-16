@@ -379,6 +379,9 @@ type orchTestEnv struct {
 	lastAnalyzeReq atomic.Value
 	aiOracleCnt    atomic.Int32
 	aiOracleStatus atomic.Int32
+	aiOracleDelay  atomic.Int64 // nanoseconds the fake test-oracle waits before answering
+	aiOracleResp   atomic.Pointer[service.AITestOracleResponse]
+	aiOracleSeen   atomic.Pointer[oracleCall]
 }
 
 type aiCustomHTTPResp struct {

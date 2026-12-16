@@ -237,9 +237,18 @@ func (o *Orchestrator) runGenerateProblemBackground(
 	}
 	aiCancel()
 
+	// The oracle runs before the problem is saved, so a crash or shutdown while it runs leaves no
+	// VERIFYING problem without a verify job. fetchOracle never fails; on shutdown it returns nil.
+	oracle := o.fetchOracle(bgCtx, reqID, jobID, generated)
+
 	if bgCtx.Err() != nil {
 		o.markBackgroundJobFailed(jobID, "GATEWAY_SHUTDOWN", "Gateway shut down before generated problem could be persisted.")
 		return
+	}
+
+	storedPayload := jobPayload
+	if o.oracle.enabled {
+		storedPayload = withVerifyState(jobPayload, aiReq, oracle)
 	}
 
 	dbCtx, dbCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -260,7 +269,7 @@ func (o *Orchestrator) runGenerateProblemBackground(
 		ReferenceSolutionCPP: generated.ReferenceSolutionCPP,
 		CreatedBy:            teacherID,
 		TagIDs:               tagIDs,
-		JobPayload:           jobPayload,
+		JobPayload:           storedPayload,
 	})
 	dbCancel()
 	if err != nil {
@@ -277,11 +286,6 @@ func (o *Orchestrator) runGenerateProblemBackground(
 			Points:      tier.Points,
 			TimeLimitMS: tier.TimeLimitMS,
 		})
-	}
-
-	oracle := o.fetchOracle(bgCtx, reqID, jobID, generated)
-	if o.oracle.enabled {
-		o.rememberForVerify(jobID, aiReq, oracle)
 	}
 
 	pubCtx, pubCancel := context.WithTimeout(context.Background(), 10*time.Second)

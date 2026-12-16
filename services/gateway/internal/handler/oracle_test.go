@@ -3,6 +3,7 @@ package handler_test
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"testing"
 	"time"
@@ -61,15 +62,37 @@ func (m *memoryOrchStore) GetJobPayload(_ context.Context, jobID string) (map[st
 	return out, nil
 }
 
+// oracleCall is what the fake AI service saw on POST /internal/ai/test-oracle.
+type oracleCall struct {
+	body      string
+	requestID string
+	apiKey    string
+}
+
 func (e *orchTestEnv) serveTestOracle(w http.ResponseWriter, r *http.Request) {
 	e.aiOracleCnt.Add(1)
+	raw, _ := io.ReadAll(r.Body)
+	e.aiOracleSeen.Store(&oracleCall{
+		body: string(raw), requestID: r.Header.Get("X-Request-ID"), apiKey: r.Header.Get("X-Internal-API-Key"),
+	})
 	var req service.AITestOracleRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Problem.StatementMD == "" {
+	if err := json.Unmarshal(raw, &req); err != nil || req.Problem.StatementMD == "" {
 		w.WriteHeader(http.StatusUnprocessableEntity)
 		return
 	}
+	if d := time.Duration(e.aiOracleDelay.Load()); d > 0 {
+		select {
+		case <-time.After(d):
+		case <-r.Context().Done():
+			return
+		}
+	}
 	if code := e.aiOracleStatus.Load(); code != 0 {
 		w.WriteHeader(int(code))
+		return
+	}
+	if custom := e.aiOracleResp.Load(); custom != nil {
+		handler.WriteJSON(w, http.StatusOK, custom)
 		return
 	}
 	handler.WriteJSON(w, http.StatusOK, service.AITestOracleResponse{
@@ -135,5 +158,41 @@ func TestOracleFailureDoesNotBlockGeneration(t *testing.T) {
 	jobID, msg := generateAndReadVerifyJob(t, env)
 	if env.aiOracleCnt.Load() != 1 || msg.Oracle != nil || msg.JobID != jobID {
 		t.Fatalf("a failed oracle call must still publish the verify job without oracle: %+v", msg)
+	}
+}
+
+// A shutdown while test-oracle runs fails the job before anything is saved: no VERIFYING problem
+// is left without a verify job.
+func TestOracleShutdownBeforeProblemIsSaved(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithOracle(true, 30*time.Second)
+	env.aiOracleDelay.Store(int64(30 * time.Second))
+	rec := doJSONRequest(t, env.router, http.MethodPost, "/api/v1/problems/generate", map[string]any{
+		"tags": []string{"dp"}, "difficulty": 1600,
+	}, map[string]string{"Authorization": "Bearer " + env.teacherJWT})
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d", rec.Code)
+	}
+	var accepted service.AcceptedJobResult
+	_ = json.Unmarshal(rec.Body.Bytes(), &accepted)
+	deadline := time.Now().Add(5 * time.Second)
+	for env.aiOracleCnt.Load() == 0 {
+		if time.Now().After(deadline) {
+			t.Fatal("test-oracle was never called")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	shutCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if err := env.orch.Shutdown(shutCtx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+	job, _ := env.store.GetJobByID(context.Background(), accepted.JobID)
+	if job == nil || job.Status != "FAILED" || job.ErrorCode == nil || *job.ErrorCode != "GATEWAY_SHUTDOWN" || job.ResourceID != nil {
+		t.Fatalf("expected GATEWAY_SHUTDOWN with no problem attached, got %+v", job)
+	}
+	if n, _ := env.redisClient.XLen(context.Background(), gwredis.StreamVerifyJobs).Result(); n != 0 {
+		t.Fatalf("no verify job may be published on shutdown, got %d", n)
 	}
 }

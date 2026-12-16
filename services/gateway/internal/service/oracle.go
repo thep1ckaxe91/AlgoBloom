@@ -69,6 +69,9 @@ type oracleConfig struct {
 }
 
 // WithOracle turns on the test-oracle call after generate-problem (off by default: verify behaves as before).
+// The call runs inside the generation slot (AI_MAX_CONCURRENT_GENERATIONS), so with the oracle on a
+// slot is held for up to the generate timeout plus this timeout. That keeps backpressure on the AI
+// service but lowers generation throughput.
 func (o *Orchestrator) WithOracle(enabled bool, timeout time.Duration) *Orchestrator {
 	o.oracle.enabled = enabled
 	if timeout <= 0 {
@@ -153,15 +156,16 @@ func nonNilSamples(cases []repo.SampleCase) []repo.SampleCase {
 	return cases
 }
 
-// rememberForVerify stores what later steps need (re-verify after a revision) in jobs.payload.
-func (o *Orchestrator) rememberForVerify(jobID string, aiReq AIGenerateProblemRequest, oracle *gwredis.OraclePayload) {
-	patch := map[string]any{payloadKeyAIRequest: aiReq}
+// withVerifyState returns the job payload plus what later steps need (re-verify after a revision).
+// It is written in the transaction that saves the generated problem.
+func withVerifyState(jobPayload map[string]any, aiReq AIGenerateProblemRequest, oracle *gwredis.OraclePayload) map[string]any {
+	out := make(map[string]any, len(jobPayload)+2)
+	for k, v := range jobPayload {
+		out[k] = v
+	}
+	out[payloadKeyAIRequest] = aiReq
 	if oracle != nil {
-		patch[payloadKeyOracle] = oracle
+		out[payloadKeyOracle] = oracle
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	if err := o.orchStore.MergeJobPayload(ctx, jobID, patch); err != nil {
-		log.Printf("[orchestration] store oracle payload for job %s failed: %v", jobID, err)
-	}
+	return out
 }
