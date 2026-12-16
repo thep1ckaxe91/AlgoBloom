@@ -281,6 +281,22 @@ func TestInfrastructureErrorIsNotRevised(t *testing.T) {
 	}
 }
 
+// With the oracle on, a problem the oracle could not check is not green: it has had no independent check.
+func TestUncheckedOracleIsYellow(t *testing.T) {
+	env := newRevisionEnv(t)
+	jobID, first := generateAndReadVerifyJob(t, env)
+	res := clean(first)
+	res.OracleStatus = "unusable"
+	deliver(t, env, res)
+	j := jobOf(t, env, jobID)
+	if n := len(verifyJobs(t, env)); n != 1 {
+		t.Fatalf("an unusable oracle raises no flag and must not be revised, got %d verify jobs", n)
+	}
+	if j.Result["review_tier"] != "yellow" || j.Result["oracle_status"] != "unusable" {
+		t.Fatalf("expected yellow tier with oracle_status unusable: %v", j.Result)
+	}
+}
+
 func TestCleanFirstVerifyIsPublishedDirectly(t *testing.T) {
 	env := newRevisionEnv(t)
 	jobID, first := generateAndReadVerifyJob(t, env)

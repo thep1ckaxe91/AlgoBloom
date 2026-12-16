@@ -136,13 +136,20 @@ func remarshal(in, out any) error {
 	return json.Unmarshal(raw, out)
 }
 
-// reviewTier: green = verified, no flags, never revised; yellow = verified with flags or after a revision;
-// red = verification failed.
-func reviewTier(msg gwredis.VerifyResultMessage, st *verifyState) string {
+// oracleChecked is the verify_results.oracle_status of a completed oracle check.
+const oracleChecked = "checked"
+
+// reviewTier: green = verified, no flags, never revised and, with the oracle on, checked by it;
+// yellow = verified with flags, after a revision, or with the oracle on but no oracle check
+// (test-oracle failed, or the judge reports "unusable" / "error"); red = verification failed.
+func reviewTier(msg gwredis.VerifyResultMessage, st *verifyState, oracleOn bool) string {
 	if !msg.Verified {
 		return tierRed
 	}
 	if len(msg.OracleFlags) > 0 || (st != nil && len(st.revisions) > 0) {
+		return tierYellow
+	}
+	if oracleOn && msg.OracleStatus != oracleChecked {
 		return tierYellow
 	}
 	return tierGreen
@@ -419,7 +426,7 @@ func (o *Orchestrator) applyVerifyResult(ctx context.Context, msg gwredis.Verify
 		"tiers_passed":       countPassedBenchmarks(msg.SubtaskBenchmarks),
 		"subtask_benchmarks": msg.SubtaskBenchmarks,
 	}
-	tier := reviewTier(msg, st)
+	tier := reviewTier(msg, st, o.oracle.enabled)
 	if st != nil || msg.OracleStatus != "" {
 		resultMap["review_tier"] = tier
 	}
