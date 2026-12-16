@@ -2,6 +2,19 @@
 
 Ngày 15/12/2026. Phần AI Service (Long) đã xong ở hợp đồng 0.7.0, mọi thứ đều chỉ thêm: không gọi thì hành vi giữ nguyên. Phần Judge và Gateway dưới đây chỉ là **đề xuất**, người phụ trách quyết định. Số liệu: `09-ket-qua-r10-r11.md`.
 
+## Đã làm ở #71–#74 (khác đề xuất)
+
+Phần đề xuất bên dưới giữ nguyên để tham khảo. Code đã merge hoặc đang review khác ở các điểm sau:
+
+- **Cờ của đề `any_valid`:** Judge chạy `valid_py` trên output của reference ở mỗi test nhỏ; từ chối thì gắn `ORACLE_REJECTS_REFERENCE`. Judge không chạy bước biến đổi output, nên không có cờ `CHECKER_DISAGREES_ORACLE`; mã này chỉ dùng trong số liệu R10/R11 (`evaluation/`).
+- **Cờ của Judge:** `INPUT_INVALID`, `ORACLE_MISMATCH`, `ORACLE_REJECTS_REFERENCE` (`judge-worker/internal/contracts/oracle.go`). `oracle_status`: `checked`, `unusable`, `error`.
+- **Tầng:**
+  - xanh: verify qua, không cờ, chưa sửa lần nào, và nếu bật trọng tài thì `oracle_status` là `checked`;
+  - vàng: verify qua nhưng có cờ, hoặc đã sửa, hoặc bật trọng tài mà trọng tài không kiểm được (`unusable`, `error`, hoặc `test-oracle` lỗi nên verify chạy không có trọng tài);
+  - đỏ: verify thất bại.
+- **Hàng giáo viên duyệt** (`PROBLEM_REVIEW_ENABLED`, #74) chỉ nhận tầng vàng (`PENDING_REVIEW`). Tầng đỏ giữ `FAILED` như trước, không vào hàng duyệt.
+- **Bản sửa đổi đề** (chặn đổi đề) bị bỏ; kết quả verify trước đó được giữ: đề có cờ vẫn ở tầng vàng, đề lỗi sandbox vẫn ở tầng đỏ.
+
 ## Luồng đề xuất
 
 1. **Gateway** gọi `generate-problem` như hiện nay.
