@@ -31,6 +31,8 @@ type SubtaskTierPayload struct {
 type VerifyJobMessage struct {
 	JobID                string               `json:"job_id"`
 	ProblemID            string               `json:"problem_id"`
+	Attempt              int                  `json:"attempt,omitempty"`
+	Oracle               *OraclePayload       `json:"oracle,omitempty"`
 	GeneratorCode        string               `json:"generator_code"`
 	ReferenceSolutionCPP string               `json:"reference_solution_cpp"`
 	TimeLimitMS          int                  `json:"time_limit_ms"`
@@ -39,8 +41,17 @@ type VerifyJobMessage struct {
 	EnqueuedAt           string               `json:"enqueued_at"`
 }
 
-// GetJobID returns the Redis Streams / Outbox correlation identifier for verify jobs.
+// GetJobID returns the Redis Streams / Outbox correlation identifier for verify jobs (logs, audit).
 func (m VerifyJobMessage) GetJobID() string { return m.JobID }
+
+// DedupKey is the broker's idempotency key: the job_id for the first verification, and
+// "<job_id>:attempt:<n>" for a re-verification after a revision, which reuses the job_id.
+func (m VerifyJobMessage) DedupKey() string {
+	if m.Attempt > 0 {
+		return fmt.Sprintf("%s:attempt:%d", m.JobID, m.Attempt)
+	}
+	return m.JobID
+}
 
 // SubtaskBenchmarkPayload matches verify_results.subtask_benchmarks[].
 type SubtaskBenchmarkPayload struct {
@@ -62,6 +73,9 @@ type VerifyResultMessage struct {
 	ErrorCode         *string                   `json:"error_code"`
 	ErrorMessage      *string                   `json:"error_message"`
 	CompletedAt       string                    `json:"completed_at"`
+	Attempt           int                       `json:"attempt,omitempty"`
+	OracleStatus      OracleStatus              `json:"oracle_status,omitempty"`
+	OracleFlags       []OracleFlag              `json:"oracle_flags,omitempty"`
 }
 
 // JudgeJobMessage matches contracts/redis-schemas.json judge_jobs payload.
@@ -80,6 +94,9 @@ type JudgeJobMessage struct {
 
 // GetJobID returns the Redis Streams / Outbox correlation identifier for judge jobs.
 func (m JudgeJobMessage) GetJobID() string { return m.JobID }
+
+// DedupKey is the broker's idempotency key; judge jobs are never re-sent under the same job_id.
+func (m JudgeJobMessage) DedupKey() string { return m.JobID }
 
 // SubtaskTimingPayload matches judge_results.subtask_timings[].
 type SubtaskTimingPayload struct {
@@ -141,6 +158,14 @@ func (m VerifyJobMessage) Validate() error {
 	for _, t := range m.SubtaskTiers {
 		if t.Tier <= 0 || t.MaxN <= 0 || t.Points <= 0 {
 			return fmt.Errorf("invalid subtask tier %+v", t)
+		}
+	}
+	if m.Attempt < 0 || m.Attempt > MaxVerifyAttempt {
+		return fmt.Errorf("attempt must be in 0..%d, got %d", MaxVerifyAttempt, m.Attempt)
+	}
+	if m.Oracle != nil {
+		if err := m.Oracle.Validate(); err != nil {
+			return err
 		}
 	}
 	return nil

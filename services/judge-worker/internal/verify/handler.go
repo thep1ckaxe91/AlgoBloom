@@ -37,6 +37,10 @@ type Handler struct {
 	Builder      TestCaseBuilder
 	Grader       runner.Grader
 	Now          func() time.Time
+	// Scripts runs the oracle's Python scripts. A job with `oracle` and no Scripts gets oracle_status "error".
+	Scripts ScriptRunner
+	// Oracle holds the oracle limits; zero fields take DefaultOracleConfig values.
+	Oracle OracleConfig
 }
 
 // NewHandler constructs a production Verify Handler backed by python3, g++14, and dmoj-cli (cptbox).
@@ -44,12 +48,15 @@ func NewHandler(problemsDir string, casesPerTier int, grader runner.Grader) *Han
 	if casesPerTier <= 0 {
 		casesPerTier = defaultCasesPerTier
 	}
+	builder := NewLocalTestCaseBuilder()
 	return &Handler{
 		ProblemsDir:  problemsDir,
 		CasesPerTier: casesPerTier,
-		Builder:      NewLocalTestCaseBuilder(),
+		Builder:      builder,
 		Grader:       grader,
 		Now:          time.Now,
+		Scripts:      builder,
+		Oracle:       DefaultOracleConfig(),
 	}
 }
 
@@ -77,6 +84,7 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 			ErrorCode:         &c,
 			ErrorMessage:      &m,
 			CompletedAt:       nowFn().UTC().Format(time.RFC3339),
+			Attempt:           job.Attempt,
 		}
 	}
 
@@ -108,6 +116,9 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 	if err := os.WriteFile(refSrcPath, []byte(job.ReferenceSolutionCPP), 0o600); err != nil {
 		return failResult("WORKER_IO_ERROR", fmt.Sprintf("write reference.cpp: %v", err), nil)
 	}
+
+	oracle := newOracleCheck(job, h.Oracle, h.Builder, h.Scripts, workDir)
+	oracle.prepare()
 
 	// 1. Compile reference solution once to generate expected .out files.
 	if err := h.Builder.CompileReference(ctx, refSrcPath, refBinPath); err != nil {
@@ -144,6 +155,7 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 				_ = zw.Close()
 				return failResult("GENERATOR_EMPTY_OUTPUT", fmt.Sprintf("tier %d case %d produced empty input", tier.Tier, k), nil)
 			}
+			oracle.validate(ctx, inBytes)
 
 			outBytes, err := h.Builder.RunReference(ctx, refBinPath, inBytes, refBudget)
 			if err != nil {
@@ -221,6 +233,9 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 		return failResult("REFERENCE_VERIFICATION_FAILED", msg, benchmarks)
 	}
 
+	// 5. Optional test oracle: only flags, `verified` stays true.
+	oracleStatus, oracleFlags := oracle.finish(ctx, genPath, refBinPath, sortedTiers)
+
 	return contracts.VerifyResultMessage{
 		JobID:             job.JobID,
 		ProblemID:         job.ProblemID,
@@ -230,6 +245,9 @@ func (h *Handler) Handle(ctx context.Context, job contracts.VerifyJobMessage) co
 		ErrorCode:         nil,
 		ErrorMessage:      nil,
 		CompletedAt:       nowFn().UTC().Format(time.RFC3339),
+		Attempt:           job.Attempt,
+		OracleStatus:      oracleStatus,
+		OracleFlags:       oracleFlags,
 	}
 }
 
