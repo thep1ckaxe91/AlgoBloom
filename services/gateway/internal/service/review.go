@@ -41,7 +41,67 @@ func (o *Orchestrator) ListProblemsForReview(ctx context.Context, viewerRole aut
 	if o.review.store == nil {
 		return []repo.ReviewItem{}, nil
 	}
-	return o.review.store.ListProblemsForReview(ctx, 100)
+	items, err := o.review.store.ListProblemsForReview(ctx, 100)
+	if err != nil {
+		return nil, err
+	}
+	for i := range items {
+		items[i].Result = reviewResult(items[i].Result)
+	}
+	return items, nil
+}
+
+// Job result fields a reviewer needs. Anything else (benchmarks, future worker diagnostics) stays server-side.
+var (
+	reviewResultKeys   = []string{"verified", "tiers_passed", "review_tier", "problem_status", "oracle_status", "oracle_flags", "revisions"}
+	reviewRevisionKeys = []string{"attempt", "trigger", "outcome", "failures", "changed", "error_code"}
+	reviewFailureKeys  = []string{"check", "note"}
+	reviewFlagKeys     = []string{"code", "note"}
+)
+
+// reviewResult copies only the allowed keys of a generation job result for the review queue.
+func reviewResult(in map[string]any) map[string]any {
+	if in == nil {
+		return nil
+	}
+	out := pick(in, reviewResultKeys)
+	if flags, ok := out["oracle_flags"].([]any); ok {
+		out["oracle_flags"] = pickEach(flags, reviewFlagKeys, nil)
+	}
+	if revs, ok := out["revisions"].([]any); ok {
+		out["revisions"] = pickEach(revs, reviewRevisionKeys, func(rev map[string]any) {
+			if failures, ok := rev["failures"].([]any); ok {
+				rev["failures"] = pickEach(failures, reviewFailureKeys, nil)
+			}
+		})
+	}
+	return out
+}
+
+func pick(in map[string]any, keys []string) map[string]any {
+	out := make(map[string]any, len(keys))
+	for _, k := range keys {
+		if v, ok := in[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+func pickEach(items []any, keys []string, then func(map[string]any)) []any {
+	out := make([]any, 0, len(items))
+	for _, item := range items {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		picked := pick(m, keys)
+		if then != nil {
+			then(picked)
+		}
+		out = append(out, picked)
+	}
+	return out
 }
 
 // DecideProblemReview applies APPROVE (-> PUBLISHED) or REJECT (-> FAILED) to a PENDING_REVIEW problem.
