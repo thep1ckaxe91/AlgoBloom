@@ -1,6 +1,10 @@
 package service
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+)
 
 // toVerifyOracle forwards only oracles the judge accepts at ingress (verify_jobs.oracle bounds).
 func TestToVerifyOracleBounds(t *testing.T) {
@@ -31,5 +35,20 @@ func TestToVerifyOracleBounds(t *testing.T) {
 	}
 	if toVerifyOracle(nil) != nil {
 		t.Error("nil response must give no oracle")
+	}
+}
+
+type nilOracleAI struct{ AIClient }
+
+func (nilOracleAI) TestOracle(context.Context, AITestOracleRequest) (*AITestOracleResponse, error) {
+	return nil, nil
+}
+
+// A client that answers (nil, nil) must not panic: the oracle never fails generation.
+func TestFetchOracleNilResponse(t *testing.T) {
+	o := &Orchestrator{aiClient: nilOracleAI{}}
+	o.WithOracle(true, time.Second)
+	if got := o.fetchOracle(context.Background(), "req", "job", &AIGenerateProblemResponse{}); got != nil {
+		t.Fatalf("expected no oracle, got %+v", got)
 	}
 }

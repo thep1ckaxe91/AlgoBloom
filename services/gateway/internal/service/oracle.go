@@ -127,7 +127,11 @@ func (o *Orchestrator) fetchOracle(bgCtx context.Context, reqID, jobID string, g
 	}
 	oracle := toVerifyOracle(resp)
 	if oracle == nil {
-		log.Printf("[orchestration] test-oracle for job %s returned no usable oracle (kind=%q)", jobID, resp.OutputKind)
+		kind := ""
+		if resp != nil {
+			kind = resp.OutputKind
+		}
+		log.Printf("[orchestration] test-oracle for job %s returned no usable oracle (kind=%q)", jobID, kind)
 	}
 	return oracle
 }
