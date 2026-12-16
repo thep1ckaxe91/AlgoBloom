@@ -65,9 +65,19 @@
               "small_max_n": { "type": "integer", "minimum": 1, "maximum": 1000 },
               "output_kind": { "type": "string", "enum": ["exact", "float", "any_valid"] },
               "float_precision": { "type": "integer", "minimum": 1, "maximum": 12 },
-              "brute_cpp": { "type": "string", "description": "exact and float: brute force written from the statement." },
-              "valid_py": { "type": "string", "description": "any_valid: `valid.py <input> <output>`; exit 0 correct, 1 not." }
-            }
+              "brute_cpp": { "type": "string", "minLength": 1, "description": "exact and float: brute force written from the statement." },
+              "valid_py": { "type": "string", "minLength": 1, "description": "any_valid: `valid.py <input> <output>`; exit 0 correct, 1 not." }
+            },
+            "allOf": [
+              {
+                "if": { "properties": { "output_kind": { "enum": ["exact", "float"] } } },
+                "then": { "required": ["brute_cpp"] }
+              },
+              {
+                "if": { "properties": { "output_kind": { "const": "any_valid" } } },
+                "then": { "required": ["valid_py"] }
+              }
+            ]
           }
         }
       },
