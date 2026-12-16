@@ -247,7 +247,8 @@ func (o *Orchestrator) runGenerateProblemBackground(
 	}
 
 	storedPayload := jobPayload
-	if o.oracle.enabled {
+	// Revision needs the stored generate request even when the oracle is off.
+	if o.verifyStateEnabled() {
 		storedPayload = withVerifyState(jobPayload, aiReq, oracle)
 	}
 

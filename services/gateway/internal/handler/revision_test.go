@@ -233,6 +233,28 @@ func TestRevisionOnSandboxFailureAndAttemptLimit(t *testing.T) {
 	}
 }
 
+// Revision does not depend on the oracle: with AI_ORACLE_ENABLED=false the generate request must still
+// be stored so a sandbox failure can be revised.
+func TestRevisionWithoutOracleRevisesSandboxFailure(t *testing.T) {
+	env := newOrchTestEnv(t, 0)
+	env.orch.WithRevision(env.store, 2)
+	jobID, first := generateAndReadVerifyJob(t, env)
+	if first.Oracle != nil {
+		t.Fatalf("oracle is off, verify job must not carry one: %+v", first.Oracle)
+	}
+
+	code, msg := "GENERATOR_FAILED", "Traceback: IndexError"
+	deliver(t, env, gwredis.VerifyResultMessage{JobID: jobID, ProblemID: first.ProblemID, Verified: false, ErrorCode: &code, ErrorMessage: &msg})
+	jobs := verifyJobs(t, env)
+	if len(jobs) != 2 || jobs[1].Attempt != 1 || jobs[1].Oracle != nil {
+		t.Fatalf("expected a re-verify job with attempt 1 and no oracle: %+v", jobs)
+	}
+	req, _ := env.lastGenReq.Load().(service.AIGenerateProblemRequest)
+	if req.Revision == nil || req.Revision.Failures[0].Check != "generator_failed" || len(req.Tags) == 0 {
+		t.Fatalf("unexpected revision request: %+v", req.Revision)
+	}
+}
+
 func TestStaleAndDuplicateVerifyResultsAreIgnored(t *testing.T) {
 	env := newRevisionEnv(t)
 	jobID, first := generateAndReadVerifyJob(t, env)
