@@ -9,7 +9,9 @@ import json
 import secrets
 from typing import Any
 
-# Output languages. "en" keeps the prompts exactly as evaluated on 30/11; "vi" appends one rule.
+# Output languages. "vi" appends one rule to the English prompts. The analyze prompts are as
+# evaluated on 30/11; the generate prompt adds the worst-case test rule evaluated in R7 (14/12).
+# The output kind rules are sent only when a request allows float or any_valid (R9 not passed).
 LANGUAGES = ("en", "vi")
 
 # Request fields the model may name when refusing; also the enum of the refusal schema.
@@ -22,6 +24,9 @@ Rules:
 - Exactly 4 subtask tiers: max_n 100, 1000, 10000, 100000; points sum to 100.
 - generator_code is Python 3: read N and seed from sys.argv[1] and sys.argv[2], use
   random.Random(seed), print one valid test to stdout, and be deterministic for a given seed.
+- When seed is even, generator_code prints a worst-case test for that N instead of a random one:
+  the largest allowed values and a structure that makes the answer as large as possible (for
+  example all values equal or every pair counted), so overflow and edge-case bugs are caught.
 - reference_solution_cpp is C++17, reads stdin, writes stdout, and matches every sample_cases output.
 - Never change the requested tags, difficulty or limits. If they cannot be honoured together,
   return only {{"unsatisfiable": {{"field": <{"|".join(REFUSAL_FIELDS)}>,
@@ -101,8 +106,25 @@ def hint_review_system(language: str = "en") -> str:
     return HINT_REVIEW_SYSTEM + (_REVIEW_VI if language == "vi" else "")
 
 
-def generate_system(language: str = "en") -> str:
-    return GENERATE_SYSTEM + (_GENERATE_VI if language == "vi" else "")
+OUTPUT_KINDS_RULES = """- output_kind says how outputs are graded. Use only kinds listed in the request's output_kinds:
+  - "exact": every valid input has exactly one correct output. If several outputs could be correct
+    (any valid assignment, path, order or construction), make the output unique in output_format_md
+    (for example the lexicographically smallest) or ask for a value such as a count or an optimum.
+  - "float": the answer is a real number; set float_precision, and the judge accepts an absolute or
+    relative error up to 10^-float_precision.
+  - "any_valid": several outputs are correct and the statement asks for any one of them; set checker_code.
+- checker_code is Python 3, run as checker.py <input_file> <output_file> <answer_file>, where
+  output_file is the contestant's output and answer_file the reference output. It rejects malformed
+  or incomplete contestant output, checks every condition the statement puts on the answer, and
+  compares the contestant's value with the answer file's when the statement asks for an optimum or
+  for whether an answer exists. Exit 0 to accept, 1 to reject; any error while reading the contestant
+  output exits 1, an unreadable input or answer file exits 3. It runs within 2 seconds for N = 100000."""
+
+
+def generate_system(language: str = "en", output_kinds: tuple[str, ...] = ("exact",)) -> str:
+    """The output kind rules only when the request allows more than exact (R9: see the protocol)."""
+    rules = "\n" + OUTPUT_KINDS_RULES if set(output_kinds) - {"exact"} else ""
+    return GENERATE_SYSTEM + rules + (_GENERATE_VI if language == "vi" else "")
 
 
 def rewrite_note(language: str = "en") -> str:
@@ -168,14 +190,25 @@ REVISE_NOTE = (
 )
 
 
-def revise_user(request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]]) -> str:
+HINTS_NOTE = (
+    "The PAST_FIXES block shows how earlier problems with the same kind of failure were fixed. They "
+    "are other problems: use them only as ideas about where such a failure comes from, never copy "
+    "their code, and never change the statement, constraints or samples just to pass a check."
+)
+
+
+def revise_user(request: dict[str, Any], previous: dict[str, Any], failures: list[dict[str, str]],
+                hints: list[dict[str, str]] | None = None) -> str:
     previous = {k: v for k, v in previous.items() if k != "model_version"}
-    return "\n\n".join([
+    parts = [
         REVISE_NOTE,
         _fence("TEACHER_REQUEST", json.dumps(request, ensure_ascii=False, indent=2)),
         _fence("PREVIOUS_PROBLEM", json.dumps(previous, ensure_ascii=False, indent=2)),
         _fence("CHECK_FAILURES", json.dumps(failures, ensure_ascii=False, indent=2)),
-    ])
+    ]
+    if hints:  # 0.7.0, optional: without hints the prompt is exactly the one measured in R3/R8
+        parts += [HINTS_NOTE, _fence("PAST_FIXES", json.dumps(hints, ensure_ascii=False, indent=2))]
+    return "\n\n".join(parts)
 
 
 ADVERSARY_SYSTEM = """You write test programs for a competitive programming problem on AlgoBloom.

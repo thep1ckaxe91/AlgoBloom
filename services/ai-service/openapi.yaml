@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: AlgoBloom AI Pedagogical Service (internal)
-  version: 0.5.0
+  version: 0.7.0
   summary: Internal contract between Core Gateway and the AI Service.
   description: |
     Internal-only HTTP contract of `services/ai-service`. The only consumer is Core Gateway
@@ -89,6 +89,19 @@ paths:
         one model call and returns a corrected problem under the same rules. `attempt` is 1 or 2;
         the caller keeps the count and stops after 2. Live result (14/12): 30/30 injected faults
         fixed after one call, no other check broken.
+        Optional `revision.hints` (contract 0.7.0, protocol R11): up to 2 earlier failures with the
+        same failure code and the fix that worked, from the caller's case store. Without it the
+        revision prompt is unchanged. Whether hints help is measured in R11 before the Gateway uses it.
+
+        Output kinds (contract 0.6.0, protocol R9). Optional request `output_kinds` lists what the
+        Judge can grade; absent means `["exact"]` and nothing changes (same prompt as before). A
+        response `output_kind` outside that list is invalid model output (502). Absent `output_kind`
+        means `exact`: compare tokens with the reference output.
+        - `float`: `float_precision` p; accept absolute or relative error 10^-p (DMOJ `floats`).
+        - `any_valid`: `checker_code`, Python 3, run as `checker.py <input> <output> <answer>`
+          (output = contestant, answer = reference); exit 0 accept, 1 reject, 3 checker error
+          (DMOJ `bridged` checker, `type: testlib`). Send `any_valid` only once the Judge loads it.
+        R9 (15/12) was inconclusive for `any_valid` (4 problems) and saw no `float`: not used yet.
       operationId: generateProblem
       parameters:
         - $ref: '#/components/parameters/RequestId'
@@ -352,6 +365,94 @@ paths:
                     \ long> best;\n    for (int i = 0; i < n; ++i) {\n        long long h; cin >> h;\n        size_t k\
                     \ = lower_bound(best.begin(), best.end(), h) - best.begin();\n        if (k == best.size()) best.push_back(h);\
                     \ else best[k] = h;\n    }\n    cout << n - (long long)best.size() << \"\\n\";\n}\n"
+                model_version: mock-fixture-v1
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '502':
+          $ref: '#/components/responses/InvalidModelOutput'
+        '503':
+          $ref: '#/components/responses/UpstreamUnavailable'
+        '504':
+          $ref: '#/components/responses/UpstreamTimeout'
+
+  /internal/ai/test-oracle:
+    post:
+      tags: [Research]
+      summary: An input validator and a brute force written from the statement alone (test oracle)
+      description: |
+        Contract 0.7.0, protocol R10 (`docs/long/research/07-protocol-r10.md`). The model sees only the
+        statement, formats, constraints, sample inputs and `output_kind`; never the reference, the
+        generator, the checker or sample outputs. Returns `validator_py` (exit 0 when an input meets the
+        constraints), `small_max_n`, and `brute_cpp` (exact, float) or `valid_py` (any_valid:
+        `python valid.py <input> <output>`, exit 0 when the output is a correct answer).
+
+        The AI Service does not run the programs. The caller (Judge verification) runs, on generator
+        tests with N = min(`small_max_n`, tier 1 `max_n`):
+        - `validator_py` on every generated input: a rejection means the generator breaks the statement;
+        - `brute_cpp` against the reference (or `valid_py` against the checker on edits of the reference
+          output); any disagreement sends the problem to teacher review with the smallest such test.
+
+        Live result (15/12, 50 stored problems): detected 89/95 seeded checker bugs (old checks
+        56/95) and 69/75 seeded reference bugs (samples 60/75); 1/50 false alarm; found real defects in
+        9/50 problems that had passed every check.
+      operationId: testOracle
+      parameters:
+        - $ref: '#/components/parameters/RequestId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './schemas/test-oracle.request.schema.json'
+            example:
+              problem:
+                title: Trimming the Garden
+                statement_md: Remove the fewest plants so the remaining heights strictly increase.
+                input_format_md: N, then N heights.
+                output_format_md: The minimum number of plants to remove.
+                constraints_md: 1 <= N <= 100000, 1 <= h_i <= 10^9.
+                sample_cases:
+                - input: "6\n3 1 4 1 5 9\n"
+                  output: "2\n"
+      responses:
+        '200':
+          description: The oracle's programs, schema-valid (not run by the service)
+          content:
+            application/json:
+              schema:
+                $ref: './schemas/test-oracle.response.schema.json'
+              example:
+                validator_py: |
+                  import sys
+                  t = sys.stdin.read().split()
+                  n = int(t[0])
+                  h = list(map(int, t[1:]))
+                  if not (1 <= n <= 100000 and len(h) == n and all(1 <= x <= 10**9 for x in h)):
+                      print('bad input')
+                      sys.exit(1)
+                small_max_n: 15
+                approach: Try every subset of plants to keep and take the largest strictly increasing one.
+                brute_cpp: |
+                  #include <bits/stdc++.h>
+                  using namespace std;
+                  int main() {
+                    int n; cin >> n; vector<long long> h(n);
+                    for (auto& x : h) cin >> x;
+                    int best = 0;
+                    for (int m = 0; m < (1 << n); m++) {
+                      long long last = LLONG_MIN; int k = 0; bool ok = true;
+                      for (int i = 0; i < n; i++) if (m >> i & 1) { if (h[i] <= last) { ok = false; break; } last = h[i]; k++; }
+                      if (ok) best = max(best, k);
+                    }
+                    cout << n - best << "\n";
+                  }
+                output_kind: exact
                 model_version: mock-fixture-v1
         '401':
           $ref: '#/components/responses/Unauthorized'

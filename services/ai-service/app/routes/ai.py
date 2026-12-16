@@ -76,7 +76,7 @@ async def generate_problem(request: Request) -> JSONResponse:
         if details := schemas.validate(schemas.GENERATE_RESPONSE, previous):
             details = [ErrorDetail(f"revision.previous_problem.{d.field}", d.reason) for d in details]
             raise AIServiceError(AIErrorCode.VALIDATION_ERROR, "Request body failed schema validation.", details)
-        return JSONResponse(await generator.revise(body, previous, revision["failures"]))
+        return JSONResponse(await generator.revise(body, previous, revision["failures"], revision.get("hints")))
 
 
 @router.post("/analyze-complexity")
@@ -91,6 +91,13 @@ async def adversarial_solutions(request: Request) -> JSONResponse:
     async with request.app.state.limits.slot():
         body = await _validated_body(request, schemas.ADVERSARIAL_REQUEST)
         return JSONResponse(await request.app.state.adversarial_solver.run(body["problem"], body["time_limit_ms"]))
+
+
+@router.post("/test-oracle")
+async def test_oracle(request: Request) -> JSONResponse:
+    async with request.app.state.limits.slot():
+        body = await _validated_body(request, schemas.ORACLE_REQUEST)
+        return JSONResponse(await request.app.state.test_oracle.run(body["problem"]))
 
 
 @router.post("/coverage-report")

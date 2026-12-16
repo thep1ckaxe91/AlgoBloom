@@ -312,3 +312,13 @@ def test_docker_runner_isolates_and_caps(tmp_path):
     net.write_text("import socket\nsocket.create_connection(('1.1.1.1', 53), timeout=2)\n")
     net.chmod(0o644)
     assert runner.run(["python", "-I", runner.path(net)], b"", 5000).status == "RE"
+
+
+@pytest.mark.skipif(sandbox.docker_available() is not None, reason="sandbox image not available")
+def test_docker_runner_allows_deep_recursion_like_the_judge(tmp_path):
+    runner = sandbox.DockerRunner(tmp_path)
+    deep = runner.compile("#include <cstdio>\nint f(int n){ if(!n) return 0; volatile int a[16];"
+                          " for(int i=0;i<16;i++) a[i]=n+i; int r=f(n-1); return r+(a[n%16]&1); }\n"
+                          "int main(){ int n; scanf(\"%d\",&n); printf(\"%d\\n\", f(n)); }\n", "deep")
+    run = runner.run([deep], b"1000000\n", 5000)
+    assert run.status == "OK", run  # crashed with Docker's default 8 MB stack

@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TestOracleInternalResponse",
+  "type": "object",
+  "required": [
+    "validator_py",
+    "small_max_n",
+    "approach",
+    "output_kind",
+    "model_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "validator_py": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 12000,
+      "description": "Python 3; reads one input on stdin; exit 0 valid, 1 invalid (prints the broken rule)."
+    },
+    "small_max_n": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 1000,
+      "description": "Largest N the brute force finishes in about one second."
+    },
+    "approach": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "brute_cpp": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 12000,
+      "description": "exact and float only: C++17 brute force, the answer in the output format."
+    },
+    "valid_py": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 12000,
+      "description": "any_valid only: `python valid.py <input> <output>`; exit 0 correct answer, 1 not."
+    },
+    "output_kind": {
+      "type": "string",
+      "enum": [
+        "exact",
+        "any_valid",
+        "float"
+      ]
+    },
+    "model_version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    }
+  }
+}

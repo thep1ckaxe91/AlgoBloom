@@ -1,0 +1,21 @@
+[
+  {"id": "r9c-2sat-1900", "group": "multi", "request": {"tags": ["2-sat", "graphs"], "difficulty": 1900, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-2sat-binary-search-2300", "group": "multi", "request": {"tags": ["2-sat", "binary-search"], "difficulty": 2300, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-constructive-1500", "group": "multi", "request": {"tags": ["constructive-algorithms"], "difficulty": 1500, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-constructive-bitmasks-1900", "group": "multi", "request": {"tags": ["constructive-algorithms", "bitmasks"], "difficulty": 1900, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-constructive-graphs-2100", "group": "multi", "request": {"tags": ["constructive-algorithms", "graphs"], "difficulty": 2100, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-tree-construct-1600", "group": "multi", "request": {"tags": ["trees", "constructive-algorithms"], "difficulty": 1600, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-tree-construct-greedy-2000", "group": "multi", "request": {"tags": ["trees", "constructive-algorithms", "greedy"], "difficulty": 2000, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-dp-restore-1700", "group": "multi", "request": {"tags": ["dp", "constructive-algorithms"], "difficulty": 1700, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-dp-strings-restore-1900", "group": "multi", "request": {"tags": ["dp", "strings", "constructive-algorithms"], "difficulty": 1900, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-permutation-1600", "group": "multi", "request": {"tags": ["permutations", "constructive-algorithms"], "difficulty": 1600, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-permutation-greedy-1900", "group": "multi", "request": {"tags": ["permutations", "greedy", "constructive-algorithms"], "difficulty": 1900, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-bipartite-coloring-1700", "group": "multi", "request": {"tags": ["graphs", "coloring", "dfs-and-similar"], "difficulty": 1700, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-scheduling-construct-1800", "group": "multi", "request": {"tags": ["greedy", "scheduling", "constructive-algorithms"], "difficulty": 1800, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-strings-construct-1700", "group": "multi", "request": {"tags": ["strings", "constructive-algorithms"], "difficulty": 1700, "time_limit_ms": 1000, "memory_limit_mb": 256}},
+  {"id": "r9c-matching-2000", "group": "multi", "request": {"tags": ["graphs", "matchings", "constructive-algorithms"], "difficulty": 2000, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-geometry-1900", "group": "float", "request": {"tags": ["geometry", "math"], "difficulty": 1900, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-expected-value-dp-2100", "group": "float", "request": {"tags": ["probabilities", "expected-value", "dp"], "difficulty": 2100, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-real-binary-search-1800", "group": "float", "request": {"tags": ["binary-search", "geometry"], "difficulty": 1800, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "r9c-physics-math-1700", "group": "float", "request": {"tags": ["math", "ternary-search"], "difficulty": 1700, "time_limit_ms": 2000, "memory_limit_mb": 256}}
+]

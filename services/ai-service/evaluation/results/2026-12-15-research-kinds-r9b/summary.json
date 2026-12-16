@@ -1,0 +1,75 @@
+{
+  "conditions": {
+    "task": "kinds",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "9ad3d48",
+    "started_utc": "2026-12-15T04:44:30+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "requests": "requests-r9b.json",
+    "finished_utc": "2026-12-15T05:11:18+00:00"
+  },
+  "result": {
+    "A_exact_only": {
+      "passes_checks": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "correct_accepted": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "outcomes": {}
+    },
+    "B_checker": {
+      "kinds_multi": {
+        "INVALID_MODEL_OUTPUT": 1,
+        "UPSTREAM_TIMEOUT": 1,
+        "any_valid": 10,
+        "exact": 3
+      },
+      "kinds_float_group": {
+        "INVALID_MODEL_OUTPUT": 2,
+        "exact": 2
+      },
+      "any_valid": 10,
+      "checker_accepts_reference": 9,
+      "checker_rejects_corrupted": 10,
+      "all_four": {
+        "count": 4,
+        "of": 10,
+        "pct": 40.0,
+        "ci95": [
+          16.8,
+          68.7
+        ]
+      },
+      "exact_would_reject_correct": 3,
+      "correct_not_accepted_because": {
+        "program": 2
+      },
+      "invalid_kind": 0,
+      "exact_declared_passes_checks": "5/5",
+      "float_passes_and_correct_accepted": "0/0",
+      "revised_after_failed_checks": "1/1"
+    },
+    "C_regression": {
+      "passes_checks": {
+        "count": 0,
+        "of": 0,
+        "pct": null,
+        "ci95": null
+      },
+      "kinds": {}
+    },
+    "verdict": {
+      "B": "FAIL"
+    }
+  }
+}

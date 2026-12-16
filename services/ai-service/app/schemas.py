@@ -25,6 +25,8 @@ ANALYZE_RESPONSE = "analyze-complexity.response"
 ADVERSARIAL_REQUEST = "adversarial-solutions.request"
 ADVERSARIAL_RESPONSE = "adversarial-solutions.response"
 COVERAGE_REQUEST = "coverage-report.request"
+ORACLE_REQUEST = "test-oracle.request"
+ORACLE_RESPONSE = "test-oracle.response"
 COVERAGE_RESPONSE = "coverage-report.response"
 
 TIER_MAX_N = (100, 1_000, 10_000, 100_000)
@@ -87,6 +89,25 @@ def generate_business_rules(problem: dict[str, Any]) -> list[ErrorDetail]:
     generator = problem.get("generator_code")
     if isinstance(generator, str) and "sys.argv" not in generator:
         details.append(ErrorDetail("generator_code", "must read N and seed from sys.argv"))
+    return details + output_kind_rules(problem)
+
+
+def output_kind_rules(problem: dict[str, Any]) -> list[ErrorDetail]:
+    """checker_code only with any_valid, float_precision only with float (absent kind = exact)."""
+    kind = problem.get("output_kind", "exact")
+    details: list[ErrorDetail] = []
+    has_checker, has_precision = "checker_code" in problem, "float_precision" in problem
+    if kind == "any_valid" and not has_checker:
+        details.append(ErrorDetail("checker_code", "is required when output_kind is any_valid"))
+    if kind != "any_valid" and has_checker:
+        details.append(ErrorDetail("checker_code", "is only allowed when output_kind is any_valid"))
+    if kind == "float" and not has_precision:
+        details.append(ErrorDetail("float_precision", "is required when output_kind is float"))
+    if kind != "float" and has_precision:
+        details.append(ErrorDetail("float_precision", "is only allowed when output_kind is float"))
+    checker = problem.get("checker_code")
+    if isinstance(checker, str) and "sys.argv" not in checker:
+        details.append(ErrorDetail("checker_code", "must read the three file paths from sys.argv"))
     return details
 
 
@@ -101,5 +122,5 @@ def adversarial_business_rules(response: dict[str, Any]) -> list[ErrorDetail]:
 def preload() -> None:
     """Fail fast at startup if a schema file is missing or invalid."""
     for name in (GENERATE_REQUEST, GENERATE_RESPONSE, ANALYZE_REQUEST, ANALYZE_RESPONSE, ADVERSARIAL_REQUEST,
-                 ADVERSARIAL_RESPONSE, COVERAGE_REQUEST, COVERAGE_RESPONSE):
+                 ADVERSARIAL_RESPONSE, COVERAGE_REQUEST, COVERAGE_RESPONSE, ORACLE_REQUEST, ORACLE_RESPONSE):
         _validator(name)

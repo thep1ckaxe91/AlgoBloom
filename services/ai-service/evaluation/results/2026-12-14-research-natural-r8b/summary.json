@@ -1,0 +1,36 @@
+{
+  "conditions": {
+    "task": "natural",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "0d41e3a",
+    "started_utc": "2026-12-14T17:02:06+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "requests": "requests-r8b.json",
+    "finished_utc": "2026-12-14T17:28:08+00:00"
+  },
+  "result": {
+    "requests": 20,
+    "not_revisable": {
+      "game-theory-sprague-grundy-2700": "UPSTREAM_TIMEOUT"
+    },
+    "passed_first_time": 16,
+    "natural_failures": 3,
+    "fixed_within_2": {
+      "count": 3,
+      "of": 3,
+      "pct": 100.0,
+      "ci95": [
+        43.8,
+        100.0
+      ]
+    },
+    "fixed_on_attempt": {
+      "1": 2,
+      "2": 1
+    },
+    "verdict": "PASS"
+  }
+}

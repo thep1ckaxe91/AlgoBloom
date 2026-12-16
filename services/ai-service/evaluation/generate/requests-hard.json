@@ -1,0 +1,12 @@
+[
+  {"id": "segtree-lazy-2400", "request": {"tags": ["data-structures", "segment-tree"], "difficulty": 2400, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "dp-bitmasks-2300", "request": {"tags": ["dp", "bitmasks"], "difficulty": 2300, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "shortest-paths-dp-2300", "request": {"tags": ["graphs", "shortest-paths", "dp"], "difficulty": 2300, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "strings-suffix-2500", "request": {"tags": ["strings", "suffix-array"], "difficulty": 2500, "time_limit_ms": 2000, "memory_limit_mb": 512}},
+  {"id": "combinatorics-2200", "request": {"tags": ["math", "combinatorics"], "difficulty": 2200, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "trees-dfs-2300", "request": {"tags": ["trees", "dfs-and-similar"], "difficulty": 2300, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "dsu-offline-2400", "request": {"tags": ["dsu", "sortings"], "difficulty": 2400, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "binary-search-greedy-2200", "request": {"tags": ["binary-search", "greedy"], "difficulty": 2200, "time_limit_ms": 1500, "memory_limit_mb": 256}},
+  {"id": "geometry-2400", "request": {"tags": ["geometry"], "difficulty": 2400, "time_limit_ms": 2000, "memory_limit_mb": 256}},
+  {"id": "dp-data-structures-2600", "request": {"tags": ["dp", "data-structures"], "difficulty": 2600, "time_limit_ms": 2500, "memory_limit_mb": 256}}
+]

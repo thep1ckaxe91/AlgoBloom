@@ -55,6 +55,23 @@
     },
     "generator_code": { "type": "string", "minLength": 20, "maxLength": 8000 },
     "reference_solution_cpp": { "type": "string", "minLength": 20, "maxLength": 16000 },
+    "output_kind": {
+      "type": "string",
+      "enum": ["exact", "any_valid", "float"],
+      "description": "How outputs are graded. Absent means exact: same tokens as the reference output."
+    },
+    "float_precision": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9,
+      "description": "Only with output_kind float: absolute or relative error up to 10^-float_precision is accepted."
+    },
+    "checker_code": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 8000,
+      "description": "Only with output_kind any_valid: Python 3, run as checker.py <input_file> <output_file> <answer_file> (output = contestant, answer = reference output); exit 0 accept, 1 reject, 3 checker error."
+    },
     "model_version": { "type": "string" }
   }
 }

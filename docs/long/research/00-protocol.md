@@ -4,7 +4,7 @@ Ngày chốt: 14/12/2026, trước khi chạy bất kỳ thí nghiệm nào dư�
 
 Quy tắc chung:
 - Chỉ dùng đề và code do nhóm viết hoặc do model sinh trong bộ đánh giá. Không dùng code học sinh thật.
-- Gọi model thật: OpenRouter `google/gemini-3.8-flash`, tổng trần 4 USD (Long duyệt 14/12), script tự dừng khi vượt trần.
+- Gọi model thật: OpenRouter `google/gemini-3.8-flash`, có trần chi phí (Long duyệt 14/12), script tự dừng khi vượt trần.
 - Chương trình do model viết chỉ chạy trong sandbox Docker của `evaluation/`.
 - Hướng **đạt** thì thành feature trong AI Service: endpoint nội bộ mới hoặc trường tuỳ chọn, chỉ thêm, không phá vỡ hợp đồng. Hướng **không đạt** thì ghi kết quả và dừng.
 - Phần Gateway, Judge, Frontend không làm ở đây. Ghi chú tham khảo cho Khánh, Nam, Sơn.

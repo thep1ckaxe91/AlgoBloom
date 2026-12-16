@@ -139,3 +139,105 @@ def test_generate_revision_is_validated(make_client, overrides, field):
     assert r.status_code == 422
     assert field in {d["field"] for d in r.json()["error"]["details"]}
     assert llm.requests == []
+
+
+# --- R7 / R8 summaries ---------------------------------------------------------------------------
+def test_generate_prompt_asks_for_extreme_tests_on_even_seeds():
+    assert "When seed is even" in prompts.generate_system("en")
+    assert "When seed is even" in prompts.generate_system("vi")
+
+
+def test_summarize_extreme_thresholds():
+    sols = [_sol("wrong", killed=True), _sol("slow", killed=True, tle=True), _sol("correct")]
+    records = [{"outcome": "ok", "passes_checks": True, "solutions": sols}] * 9
+    records += [{"outcome": "ok", "passes_checks": False}]
+    res = research_live.summarize_extreme(records)
+    assert res["passes_checks"]["count"] == 9 and res["adversarial_runs"] == 9
+    assert res["wrong_killed"]["pct"] == 100.0
+    assert all(res["pass"].values())
+
+
+def test_summarize_natural_needs_three_failures():
+    ok = {"outcome": "ok", "failed_first": [], "attempts": [], "passes_final": True}
+    bad_fixed = {"outcome": "ok", "failed_first": ["samples_match"], "attempts": [{"attempt": 1}],
+                 "passes_final": True}
+    bad_left = {"outcome": "ok", "failed_first": ["samples_match"], "attempts": [{}, {}], "passes_final": False}
+    two = research_live.summarize_natural([ok, bad_fixed, bad_left, {"id": "x", "outcome": "INVALID_MODEL_OUTPUT"}])
+    assert two["verdict"].startswith("INCONCLUSIVE") and two["not_revisable"] == {"x": "INVALID_MODEL_OUTPUT"}
+    three = research_live.summarize_natural([bad_fixed, bad_fixed, bad_left])
+    assert three["verdict"] == "PASS" and three["fixed_on_attempt"] == {1: 2, 2: 0}
+    assert research_live.summarize_natural([bad_left, bad_left, bad_fixed])["verdict"] == "FAIL"
+
+
+def test_requests_option_is_for_natural_and_kinds_only():
+    with pytest.raises(SystemExit):
+        research_live.main(["extreme", "--requests", "x.json"])
+
+
+def test_request_files_are_disjoint():
+    gen = research_live.HERE / "generate"
+    files = [gen / "requests.json", research_live.HARD_REQUESTS, gen / "requests-r8b.json", research_live.R9_REQUESTS,
+             research_live.R9B_REQUESTS, research_live.R9C_REQUESTS]
+    ids = [pid for f in files for pid, _ in research_live._requests(f)]
+    assert len(ids) == len(set(ids)) == 91
+
+
+def test_r9c_condition_four_separates_unreached_bugs():
+    def rec(exact):
+        wrong = _sol("wrong", killed=False) | {"tests": [{"status": "OK", "exact": exact}]}
+        return _r9("B", "any_valid") | {"solutions": [wrong, _sol("slow", killed=True), _sol("correct")]}
+    res = research_live.summarize_kinds([rec("OK")] * 4 + [rec("WA")])
+    b = res["B_checker"]
+    assert b["all_four"]["count"] == 0 and b["all_four_r9c"]["count"] == 4 and b["wrong_unreached_by_tests"] == 4
+    assert res["verdict"] == {"B": "FAIL", "B_r9c": "PASS"}  # 4/5 = 80%
+
+
+def test_r9b_plan_is_arm_b_only_and_summary_skips_missing_arms():
+    plan = research_live.r9_plan(research_live.R9B_REQUESTS)
+    assert len(plan) == 19 and {a for a, *_ in plan} == {"B"}
+    records = [_r9("B", "any_valid")] * 5 + [_r9("B", "any_valid", correct_ok=False)]
+    records += [{"arm": "B", "id": "z", "group": "multi", "outcome": "INVALID_MODEL_OUTPUT",
+                 "error": {"details": [{"field": "output_kind", "reason": "x"}]}}]
+    res = research_live.summarize_kinds(records)
+    assert res["verdict"] == {"B": "PASS", "B_r9c": "PASS"} and res["B_checker"]["invalid_kind"] == 1
+    assert res["B_checker"]["correct_not_accepted_because"] == {"program": 1}
+
+
+def test_r9_plan_arms():
+    plan = research_live.r9_plan()
+    arms = {a: [p for p in plan if p[0] == a] for a in "ABC"}
+    assert (len(arms["A"]), len(arms["B"]), len(arms["C"])) == (10, 13, 10)
+    assert all("output_kinds" not in req for _, _, _, req in arms["A"] + arms["C"])
+    assert all(req["output_kinds"] == ["exact", "any_valid", "float"] for _, _, _, req in arms["B"])
+
+
+def _r9(arm, kind="exact", *, passes=True, correct_ok=True, wrong_killed=True, exact_wa=False, group="multi"):
+    tests = [{"status": "OK"} | ({"exact": "WA"} if exact_wa else {})]
+    sols = [_sol("wrong", killed=wrong_killed), _sol("slow", killed=True, tle=True),
+            _sol("correct", killed=not correct_ok) | {"tests": tests}]
+    rec = {"arm": arm, "id": "x", "group": group, "outcome": "ok", "output_kind": kind, "passes_checks": passes,
+           "checks": {"checker_accepts_reference": passes, "checker_rejects_corrupted": passes}}
+    return rec | ({"solutions": sols} if passes and arm != "C" else {})
+
+
+def test_summarize_kinds_verdicts():
+    records = [_r9("A")] * 9 + [_r9("A", correct_ok=False)]
+    records += [_r9("B", "any_valid", exact_wa=True)] * 5 + [_r9("B", "any_valid", wrong_killed=False)]
+    records += [_r9("B", "any_valid", passes=False) | {"revision": {"passes_checks": True}}]
+    records += [_r9("B")] * 3 + [_r9("B", "float", group="float")] * 3
+    records += [_r9("C")] * 9 + [{"arm": "C", "id": "y", "group": "standard", "outcome": "UPSTREAM_TIMEOUT"}]
+    res = research_live.summarize_kinds(records)
+    assert res["A_exact_only"]["correct_accepted"]["count"] == 9
+    b = res["B_checker"]
+    assert b["any_valid"] == 7 and b["all_four"]["count"] == 5 and b["exact_would_reject_correct"] == 5
+    assert b["revised_after_failed_checks"] == "1/1" and b["kinds_float_group"] == {"float": 3}
+    assert res["verdict"] == {"A": "PASS", "B": "PASS", "C": "PASS", "B_r9c": "PASS"}  # 5/7 = 71%
+    few = research_live.summarize_kinds([_r9("B", "any_valid")] * 4)
+    assert few["verdict"]["B"].startswith("INCONCLUSIVE")
+
+
+def test_r9_request_finds_the_stored_request():
+    assert research_live.r9_request({"arm": "B", "id": "r9b-2sat-2000"})["output_kinds"] == research_live.ALL_KINDS
+    assert "output_kinds" not in research_live.r9_request({"arm": "A", "id": "r9-2sat-2200"})
+    with pytest.raises(KeyError):
+        research_live.r9_request({"arm": "B", "id": "nope"})

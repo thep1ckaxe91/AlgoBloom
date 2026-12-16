@@ -4,6 +4,33 @@ Contract: `openapi.yaml` (`info.version`) and `schemas/*.schema.json`. Only cons
 Rules: [docs/long/t15/02-lifecycle-va-versioning.md](../../docs/long/t15/02-lifecycle-va-versioning.md), section 2.
 Minor = additive, Gateway needs no change. Major = breaking, needs a migration plan.
 
+## 0.7.0 (2026-12-15)
+
+Additive. Gateway needs no change: without `revision.hints` the revision prompt is the one
+measured in R3 and R8, and the new endpoint is only called on purpose.
+
+- Added `POST /internal/ai/test-oracle`: an input validator and a brute force (or an output
+  validity check for `any_valid`) written from the statement alone, for the Judge to run during
+  verification. Protocol and result: `docs/long/research/07-protocol-r10.md` (R10 passed).
+
+- Added optional `revision.hints` to the `generate-problem` request: up to 2 objects
+  `{code, failure, fix}` (an earlier failure with the same failure code and how it was fixed),
+  shown to the model as data after the failed checks. Protocol: `docs/long/research/08-protocol-r11.md`.
+
+## 0.6.0 (2026-12-15)
+
+Additive. Gateway needs no change: without `output_kinds` every problem stays `exact`, as before.
+Protocol and results: `docs/long/research/04-protocol-r9.md`.
+
+- Added optional `output_kinds` to the `generate-problem` request: the kinds the Judge can grade
+  (`exact`, `any_valid`, `float`); must contain `exact`; default `["exact"]`.
+- Added optional `output_kind`, `float_precision` (only with `float`) and `checker_code` (only with
+  `any_valid`, Python 3, testlib argument order) to the `generate-problem` response. A kind the
+  request did not list is `INVALID_MODEL_OUTPUT`.
+- The rules for these kinds are added to the generate prompt only when the request allows `float`
+  or `any_valid`; without `output_kinds` the prompt and the output schema the model sees are the
+  ones evaluated in R7. R9 did not pass, so `any_valid` and `float` are not used yet.
+
 ## 0.5.0 (2026-12-14)
 
 Additive. Gateway needs no change; the new parts are optional. Tag `Research` in `openapi.yaml`.

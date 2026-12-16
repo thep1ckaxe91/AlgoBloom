@@ -1,0 +1,33 @@
+{
+  "conditions": {
+    "task": "natural",
+    "model_version": "google/gemini-3.8-flash",
+    "provider": "openrouter",
+    "problem_language": "vi",
+    "commit": "a2a4055",
+    "started_utc": "2026-12-14T15:03:37+00:00",
+    "source": "2026-12-12-google_gemini-3.8-flash-2",
+    "concurrency": 3,
+    "finished_utc": "2026-12-14T15:16:45+00:00"
+  },
+  "result": {
+    "requests": 10,
+    "not_revisable": {},
+    "passed_first_time": 8,
+    "natural_failures": 2,
+    "fixed_within_2": {
+      "count": 2,
+      "of": 2,
+      "pct": 100.0,
+      "ci95": [
+        34.2,
+        100.0
+      ]
+    },
+    "fixed_on_attempt": {
+      "1": 2,
+      "2": 0
+    },
+    "verdict": "INCONCLUSIVE (fewer than 3 natural failures)"
+  }
+}

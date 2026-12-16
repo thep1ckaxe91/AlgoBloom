@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TestOracleInternalRequest",
+  "type": "object",
+  "required": [
+    "problem"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "problem": {
+      "type": "object",
+      "required": [
+        "title",
+        "statement_md",
+        "input_format_md",
+        "output_format_md",
+        "constraints_md",
+        "sample_cases"
+      ],
+      "additionalProperties": true,
+      "description": "A generated or published problem. Only the statement, formats, constraints, sample inputs and output_kind are sent to the model; reference_solution_cpp, generator_code, checker_code and sample outputs are ignored so the oracle stays independent of them.",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "statement_md": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 8000
+        },
+        "input_format_md": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "output_format_md": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "constraints_md": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 2000
+        },
+        "target_complexity": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "sample_cases": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "required": [
+              "input",
+              "output"
+            ],
+            "properties": {
+              "input": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "output": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "explanation": {
+                "type": "string",
+                "maxLength": 1000
+              }
+            }
+          }
+        },
+        "output_kind": {
+          "type": "string",
+          "enum": [
+            "exact",
+            "any_valid",
+            "float"
+          ],
+          "description": "Default exact."
+        },
+        "float_precision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9
+        }
+      }
+    }
+  }
+}

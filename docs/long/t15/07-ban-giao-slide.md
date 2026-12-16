@@ -48,9 +48,25 @@ Ngày: 14/12/2026, theo `main` `0a4de59`. Cho `@ngobason` (#60). Mỗi số có 
 - 8 ADR của API nội bộ (HTTP/JSON thay gRPC, envelope lỗi so với RFC 9457, giới hạn tải, ngôn ngữ là cấu hình): `08-adr-api-noi-bo.md`.
 - Quickstart và bảng xử lý lỗi Gateway: `05-api-product-va-quickstart.md`. Runbook: `03-runbook.md`.
 
-## 6. Hạn chế nên nói khi bảo vệ
+## 6. Hướng nghiên cứu thành feature (14/12, PR #67 và PR tiếp theo)
+
+Ngưỡng chốt trước khi chạy (`docs/long/research/00-protocol.md`, `02-protocol-bo-sung.md`). Hợp đồng AI `0.5.0`, chỉ thêm.
+
+| Số | Ghi chú |
+|---|---|
+| Lời giải đối kháng: 19/20 hợp lệ; lời giải đúng độc lập qua hết test 10/10 đề | `adversarial-solutions` (#17) |
+| Trước/sau quy tắc test cực trị: lời giải sai bị test bắt 6/9 → 8/9; đề qua đủ kiểm tra 9/10 | Trước: 3 lời giải sai lọt test đều tràn `int` 32-bit. Sau: không còn tràn số |
+| Tự sửa đề: 30/30 lỗi tiêm sửa xong sau 1 lần gọi, 0 regression; lỗi tự nhiên 5/5 sửa xong (đề 2200–3200) | `revision` (#16). 3 đề sửa xong đã kiểm lại bằng lời giải vét cạn, không gọi model |
+| Coverage kho đề theo tag × độ khó, không gọi model | `coverage-report` (#17) |
+| Đề nhiều đáp án (24 đề): checker do AI viết từ chối output hỏng 24/24, chưa có lỗi nào đã xác nhận; so token chấm sai lời giải đúng ở 8/24 đề | R9, R9b, R9c chưa đạt ngưỡng: chưa bật. Đã bàn giao cách nạp checker vào DMOJ (`docs/long/research/05-ban-giao-checker.md`) |
+| Mọi thí nghiệm 14–15/12 chạy trên đề do model sinh | Không dùng code học sinh |
+
+Câu nói khi bảo vệ: "Mỗi hướng có ngưỡng chốt trước. Hướng không đạt thì bỏ; hướng đạt mới thành feature."
+
+## 7. Hạn chế nên nói khi bảo vệ
 
 - Bộ đánh giá nhỏ (27 ca, code mẫu sạch); kết quả chỉ nói về code do nhóm viết.
 - Chấm gợi ý do 2 thành viên nhóm, không hoàn toàn độc lập; kappa không đo được sự đồng thuận vượt mức ngẫu nhiên.
 - Demo chạy `MOCK_AI=true` trả fixture tiếng Anh; gợi ý tiếng Việt chỉ có khi gọi model thật.
 - Chưa đo tải song song với model thật (giới hạn chi phí); 2/3 SLO chưa đạt.
+- Thí nghiệm nghiên cứu chỉ 10 đề mỗi lần; Gateway và Judge chưa nối các endpoint nghiên cứu.

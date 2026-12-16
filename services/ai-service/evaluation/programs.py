@@ -42,6 +42,7 @@ class RunResult:
     time_ms: int
     memory_kb: int
     stdout: bytes
+    exit_code: int | None = None  # from the launcher report; None when killed or unknown
 
 
 def compiler() -> str:
@@ -136,7 +137,8 @@ def parse_report(text: str, time_limit_ms: int, stdout: bytes) -> RunResult:
     if expired or term_signal == signal.SIGXCPU or wall_us > time_limit_ms * 1000:
         return RunResult("TLE", time_limit_ms + 1, memory_kb, b"")
     status = "OK" if term_signal == 0 and exit_code == 0 else "RE"
-    return RunResult(status, max(1, round(wall_us / 1000)), memory_kb, stdout)
+    return RunResult(status, max(1, round(wall_us / 1000)), memory_kb, stdout,
+                     exit_code if term_signal == 0 else None)
 
 
 def run(cmd: list[str], stdin: bytes, time_limit_ms: int, cwd: Path | None = None) -> RunResult:

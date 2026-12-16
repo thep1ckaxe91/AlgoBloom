@@ -1,0 +1,6 @@
+{
+  "validator_py": "import sys\nt = sys.stdin.read().split()\nn = int(t[0])\nh = list(map(int, t[1:]))\nif not (1 <= n <= 100000 and len(h) == n and all(1 <= x <= 10**9 for x in h)):\n    print('bad input')\n    sys.exit(1)\n",
+  "small_max_n": 15,
+  "approach": "Try every subset of plants to keep and take the largest strictly increasing one.",
+  "brute_cpp": "#include <bits/stdc++.h>\nusing namespace std;\nint main() {\n  int n; cin >> n; vector<long long> h(n);\n  for (auto& x : h) cin >> x;\n  int best = 0;\n  for (int m = 0; m < (1 << n); m++) {\n    long long last = LLONG_MIN; int k = 0; bool ok = true;\n    for (int i = 0; i < n; i++) if (m >> i & 1) { if (h[i] <= last) { ok = false; break; } last = h[i]; k++; }\n    if (ok) best = max(best, k);\n  }\n  cout << n - best << \"\\n\";\n}\n"
+}

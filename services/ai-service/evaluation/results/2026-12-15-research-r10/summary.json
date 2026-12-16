@@ -1,0 +1,98 @@
+{
+  "problems": 50,
+  "any_valid": 24,
+  "oracle_calls_failed": [],
+  "usable": 49,
+  "P1_checker_mutants_detected": {
+    "count": 89,
+    "of": 95,
+    "pct": 93.7,
+    "ci95": [
+      86.9,
+      97.1
+    ]
+  },
+  "P1_old_checks_detected": {
+    "count": 56,
+    "of": 95,
+    "pct": 58.9,
+    "ci95": [
+      48.9,
+      68.3
+    ]
+  },
+  "P2_reference_mutants_detected": {
+    "count": 69,
+    "of": 75,
+    "pct": 92.0,
+    "ci95": [
+      83.6,
+      96.3
+    ]
+  },
+  "P2_samples_detected": {
+    "count": 60,
+    "of": 75,
+    "pct": 80.0,
+    "ci95": [
+      69.6,
+      87.5
+    ]
+  },
+  "reference_mutants_all_wrong_detected": {
+    "count": 69,
+    "of": 75,
+    "pct": 92.0,
+    "ci95": [
+      83.6,
+      96.3
+    ]
+  },
+  "reference_mutants_wrong_only_large": 0,
+  "equivalent_mutants": {
+    "checker": 25,
+    "reference": 47
+  },
+  "flagged": [
+    "2026-12-15-research-kinds-r9/B/r9-2sat-2200",
+    "2026-12-15-research-kinds-r9b/B/r9b-2sat-2000",
+    "2026-12-15-research-kinds-r9b/B/r9b-2sat-dfs-2400",
+    "2026-12-15-research-kinds-r9b/B/r9b-coloring-1800",
+    "2026-12-15-research-kinds-r9c/B/r9c-dp-strings-restore-1900",
+    "2026-12-15-research-kinds-r9c/B/r9c-scheduling-construct-1800",
+    "2026-12-14-research-extreme/-/dp-binary-search-weak-dp-1800",
+    "2026-12-14-research-natural-r8b/-/2-sat-2800",
+    "2026-12-14-research-natural-r8b/-/geometry-sweep-3100",
+    "2026-12-15-research-kinds-r9/B/r9-scheduling-1500"
+  ],
+  "P3_false_alarms": {
+    "count": 1,
+    "of": 50,
+    "pct": 2.0,
+    "ci95": [
+      0.4,
+      10.5
+    ]
+  },
+  "adjudication_pending": [],
+  "real_problems_found": {
+    "2026-12-15-research-kinds-r9/B/r9-2sat-2200": "checker_wrong",
+    "2026-12-15-research-kinds-r9b/B/r9b-2sat-2000": "checker_wrong",
+    "2026-12-15-research-kinds-r9b/B/r9b-2sat-dfs-2400": "checker_wrong",
+    "2026-12-15-research-kinds-r9b/B/r9b-coloring-1800": "checker_wrong",
+    "2026-12-15-research-kinds-r9c/B/r9c-dp-strings-restore-1900": "checker_wrong",
+    "2026-12-15-research-kinds-r9c/B/r9c-scheduling-construct-1800": "checker_wrong",
+    "2026-12-14-research-extreme/-/dp-binary-search-weak-dp-1800": "statement_ambiguous",
+    "2026-12-14-research-natural-r8b/-/2-sat-2800": "statement_ambiguous",
+    "2026-12-14-research-natural-r8b/-/geometry-sweep-3100": "generator_invalid",
+    "2026-12-15-research-kinds-r9/B/r9-scheduling-1500": "generator_invalid"
+  },
+  "checker_vs_oracle": {
+    "valid": 965,
+    "invalid": 2923,
+    "checker_rejects_valid": 0,
+    "checker_accepts_invalid": 83,
+    "token_rejects_valid": 460
+  },
+  "verdict": "PASS"
+}

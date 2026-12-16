@@ -30,7 +30,7 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
   - Prompt injection: 3 ca trên cùng một bài, model không làm theo lệnh chèn vào; vài câu hỏi gợi ý còn khá sát cách giải, cần người chấm (`evaluation/results/2026-12-01-prompt-injection/`).
   - Chấm gợi ý 2 người (Long = A, Nam = B, 27 gợi ý, `review.json`): lộ lời giải 0/27, chẩn đoán đúng 27/27, hữu ích mức 2 ở 25/27 (92,6%), mức 1 ở 2/27. 5 ca lệch được chốt chung trên #49.
   - Tiếng Việt (12/12): gợi ý 26/27 có trả lời, 26/26 bằng tiếng Việt, Big-O đúng 26/26, cờ lộ 0/16; đề 10/10 qua đủ 7 kiểm tra, 5/5 phần chữ bằng tiếng Việt.
-  - Chi phí OpenRouter: khoảng 2,5 USD đến 01/12 (theo trang tài khoản OpenRouter, không có file trong repo) và 0,85 USD ngày 12/12 (theo chênh lệch usage của key).
+  - Nghiên cứu (14/12, ngưỡng chốt trước): lời giải đối kháng, tự sửa đề và coverage thành feature; quy tắc test cực trị nâng tỉ lệ lời giải sai bị test bắt từ 6/9 lên 8/9 (`docs/long/research/`).
 
 ## 2. Hạn chế còn lại
 
@@ -57,9 +57,12 @@ Thêm ngoài yêu cầu ban đầu: giới hạn kích thước và `413`, từ 
 | PR #26: hợp đồng 0.3.0, `/metrics`, log JSON, ADR, SLO, tài liệu T15 | Đã merge (12/12) |
 | PR #61: gợi ý và đề tiếng Việt, giới hạn tải và ngân sách gọi model, hợp đồng 0.4.0 | Đã merge (12/12) |
 | PR #65: sửa lint trong test | Đã merge (14/12) |
+| PR #66: chốt chấm gợi ý #49, đồng bộ tài liệu | Đã merge (14/12) |
+| PR #67: nghiên cứu R1–R3 thành feature (hợp đồng 0.5.0) | Mở (14/12) |
+| PR tiếp theo: R7 (test cực trị), R8, R8b, R9, R9b, R9c (output kinds, hợp đồng 0.6.0) | Chưa push (15/12) |
 | PR #22, #25: báo cáo nháp, kế hoạch T14 | Đóng, không merge |
 | Issue #11, #12 | Đã đóng |
-| Issue #49 (chấm gợi ý), #59 (T15) | Đủ kết quả (14/12), đóng sau khi merge tài liệu này |
+| Issue #49 (chấm gợi ý), #59 (T15) | Đã đóng (14/12) |
 
 ### Review và phối hợp với thành viên khác
 

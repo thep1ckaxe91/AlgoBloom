@@ -52,6 +52,24 @@
         }
       }
     },
+    "output_kinds": {
+      "type": "array",
+      "description": "Optional: output kinds the judge can grade. Default [\"exact\"]: one correct output per input. Add \"float\" or \"any_valid\" only when the judge loads the problem's checker (float_precision, checker_code).",
+      "minItems": 1,
+      "maxItems": 3,
+      "uniqueItems": true,
+      "contains": {
+        "const": "exact"
+      },
+      "items": {
+        "type": "string",
+        "enum": [
+          "exact",
+          "any_valid",
+          "float"
+        ]
+      }
+    },
     "revision": {
       "type": "object",
       "description": "Optional (research #16): the previous problem for this request failed verification. The service returns one corrected problem; the caller counts attempts.",
@@ -90,6 +108,35 @@
               "note": {
                 "type": "string",
                 "maxLength": 500
+              }
+            }
+          }
+        },
+        "hints": {
+          "type": "array",
+          "description": "Optional (0.7.0): up to 2 earlier failures with the same failure code and how a revision fixed them, from the caller's case store. Shown to the model as data; without it the revision prompt is unchanged.",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "failure",
+              "fix"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string",
+                "pattern": "^[A-Z0-9_]{1,64}$"
+              },
+              "failure": {
+                "type": "string",
+                "maxLength": 500
+              },
+              "fix": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 1200
               }
             }
           }

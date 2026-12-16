@@ -19,7 +19,7 @@ from referencing.jsonschema import DRAFT202012
 from app.errors import _ERROR_TABLE, ROUTING_CODES, AIErrorCode
 from app.llm_client import ProviderError
 from app.llm_client.mock import MockLLMClient, _fixture
-from tests.conftest import ADVERSARIAL_REQUEST, ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, FixedLLM
+from tests.conftest import ADVERSARIAL_REQUEST, ANALYZE_REQUEST, AUTH, GENERATE_REQUEST, ORACLE_REQUEST, FixedLLM
 
 ROOT = Path(__file__).resolve().parent.parent
 SPEC_PATH = ROOT / "openapi.yaml"
@@ -28,6 +28,7 @@ SPEC_URI = "file:///ai-service/openapi.yaml"
 GENERATE = "/internal/ai/generate-problem"
 ANALYZE = "/internal/ai/analyze-complexity"
 ADVERSARIAL = "/internal/ai/adversarial-solutions"
+ORACLE = "/internal/ai/test-oracle"
 COVERAGE = "/internal/ai/coverage-report"
 
 
@@ -92,7 +93,7 @@ def test_error_codes_match_spec_enum():
     assert {c.value for c in AIErrorCode} == set(SPEC["components"]["schemas"]["AIErrorCode"]["enum"])
 
 
-@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL])
+@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL, ORACLE])
 def test_every_error_status_is_declared(path):
     declared = set(SPEC["paths"][path]["post"]["responses"])
     used = {str(status) for code, (status, _) in _ERROR_TABLE.items()
@@ -150,7 +151,7 @@ def test_health_matches_spec(client):
 
 
 @pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST),
-                                           (ADVERSARIAL, ADVERSARIAL_REQUEST)])
+                                           (ADVERSARIAL, ADVERSARIAL_REQUEST), (ORACLE, ORACLE_REQUEST)])
 def test_200_matches_spec(client, path, body):
     _assert_matches_spec(path, client.post(path, headers=AUTH, json=body))
 
@@ -164,7 +165,7 @@ def test_coverage_returns_the_spec_example(make_client):
     assert r.json() == op["responses"]["200"]["content"]["application/json"]["example"]
 
 
-@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL, COVERAGE])
+@pytest.mark.parametrize("path", [GENERATE, ANALYZE, ADVERSARIAL, ORACLE, COVERAGE])
 def test_4xx_match_spec(make_client, path):
     c = make_client(max_body_bytes=2048)
     _assert_matches_spec(path, c.post(path, json={}))  # 401
@@ -182,7 +183,7 @@ def test_4xx_match_spec(make_client, path):
     ],
 )
 @pytest.mark.parametrize(("path", "body"), [(GENERATE, GENERATE_REQUEST), (ANALYZE, ANALYZE_REQUEST),
-                                           (ADVERSARIAL, ADVERSARIAL_REQUEST)])
+                                           (ADVERSARIAL, ADVERSARIAL_REQUEST), (ORACLE, ORACLE_REQUEST)])
 def test_5xx_match_spec(make_client, policy, llm, status, path, body):
     r = make_client(llm=llm, policy=policy).post(path, headers=AUTH, json=body)
     assert r.status_code == status
@@ -203,7 +204,7 @@ def test_mock_fixtures_are_the_spec_examples():
     assert MockLLMClient.model_version == SPEC["paths"][GENERATE]["post"]["responses"]["200"]["content"][
         "application/json"]["example"]["model_version"]
     for task, path in (("generate_problem", GENERATE), ("analyze_complexity", ANALYZE),
-                       ("adversarial_solutions", ADVERSARIAL)):
+                       ("adversarial_solutions", ADVERSARIAL), ("test_oracle", ORACLE)):
         example = SPEC["paths"][path]["post"]["responses"]["200"]["content"]["application/json"]["example"]
         fixture = json.loads(_fixture(task))
         assert fixture == {k: v for k, v in example.items() if k in fixture}
