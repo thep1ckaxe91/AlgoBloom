@@ -16,6 +16,12 @@ import (
 func (m *memoryOrchStore) MergeJobPayload(_ context.Context, jobID string, patch map[string]any) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, ok := m.jobs[jobID]; !ok {
+		return repo.ErrNotFound
+	}
+	if len(patch) == 0 {
+		return nil
+	}
 	if m.payloads == nil {
 		m.payloads = map[string]map[string]any{}
 	}

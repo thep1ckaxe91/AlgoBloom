@@ -10,14 +10,26 @@ import (
 )
 
 // MergeJobPayload merges keys into jobs.payload (JSONB ||), used by the oracle and revision steps.
+// An empty patch is a no-op; a missing or malformed job id gives ErrNotFound, like GetJobPayload.
 func (s *Store) MergeJobPayload(ctx context.Context, jobID string, patch map[string]any) error {
-	raw, err := json.Marshal(patch)
+	if len(patch) == 0 {
+		return nil
+	}
+	// Always a JSON object: `payload || 'null'` would turn the column into an array.
+	raw, err := marshalJSONObject(patch)
 	if err != nil {
 		return fmt.Errorf("marshal job payload patch: %w", err)
 	}
 	const q = `UPDATE jobs SET payload = payload || $2::jsonb, updated_at = NOW() WHERE id = $1`
-	if _, err := s.pool.Exec(ctx, q, jobID, string(raw)); err != nil {
+	tag, err := s.pool.Exec(ctx, q, jobID, string(raw))
+	if err != nil {
+		if isInvalidUUIDErr(err) {
+			return ErrNotFound
+		}
 		return fmt.Errorf("merge job payload: %w", err)
+	}
+	if tag.RowsAffected() == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
